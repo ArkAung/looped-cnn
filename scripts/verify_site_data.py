@@ -50,6 +50,26 @@ def main() -> None:
                 )
                 print(f"    {sz_key:6s} (len={entry['meanPathLen']:5.1f}): {summary}")
 
+    int_p = d / "act1_internals.json"
+    if int_p.exists():
+        ai = json.loads(int_p.read_text())
+        print(
+            f"\n=== Act 1 Internals ({ai['status']}, {ai['hardware']}, {ai['epochs']} ep, "
+            f"{int_p.stat().st_size/1024:.1f} KB) ==="
+        )
+        print(f"  microscope images: {len(ai.get('microscopeMeta', []))}")
+        print(f"  cnn filters: {len(ai.get('filters', {}).get('cnnLoopDw5x5', []))} loop 5x5, {len(ai.get('filters', {}).get('cnnStemRgb', []))} stem 3x3")
+        print(f"  vit filters: {len(ai.get('filters', {}).get('vitPatchRgb', []))} patch 8x8")
+        for mid, sw in ai.get("loopingMore", {}).items():
+            tr18 = sw["transitions_1_to_8"]
+            tr824 = sw["transitions_8_to_24"]
+            print(
+                f"  [{mid:20s}] t=1:{sw['accuracy'][0]*100:.1f}% -> t=8:{sw['accuracy'][7]*100:.1f}% -> "
+                f"t={sw['steps'][-1]}:{sw['accuracy'][-1]*100:.1f}% | "
+                f"1->8 (+{tr18['wrongToRight']}/-{tr18['rightToWrong']}) | "
+                f"8->{sw['steps'][-1]} (+{tr824['wrongToRight']}/-{tr824['rightToWrong']})"
+            )
+
     onnx_dir = d / "onnx"
     if onnx_dir.exists():
         print("\n=== ONNX Files ===")

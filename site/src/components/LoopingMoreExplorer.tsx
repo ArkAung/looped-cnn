@@ -134,9 +134,21 @@ export const LoopingMoreExplorer: React.FC<Props> = ({ data }) => {
       <div className="figure-body">
         <div className="grid-aside" style={{ alignItems: 'start' }}>
           <div>
-            <div style={{ fontSize: 11.4, color: 'var(--ink-muted)', marginBottom: 8 }}>
-              {METRIC_META[metric].desc} Evaluated across all{' '}
-              <strong>{(cnn?.numVal ?? vit?.numVal ?? 0).toLocaleString()}</strong> validation images.
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '4px 16px', marginBottom: 8 }}>
+              <div style={{ fontSize: 11.4, color: 'var(--ink-muted)' }}>
+                {METRIC_META[metric].desc} Evaluated across all{' '}
+                <strong>{(cnn?.numVal ?? vit?.numVal ?? 0).toLocaleString()}</strong> validation images.
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 11, fontWeight: 600, color: '#18181b', whiteSpace: 'nowrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ display: 'inline-block', width: 14, height: 2.5, background: '#1d4e89' }} />
+                  Looped ConvNeXt CNN
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ display: 'inline-block', width: 14, height: 2.5, background: '#c84b31' }} />
+                  Looped ViT
+                </span>
+              </div>
             </div>
             <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block', background: 'var(--surface)' }}>
               {/* Shaded extrapolation region */}
@@ -159,10 +171,10 @@ export const LoopingMoreExplorer: React.FC<Props> = ({ data }) => {
                     strokeWidth={1.3}
                   />
                   <text
-                    x={sx(trainT)}
+                    x={sx(trainT) - 6}
                     y={pad.t - 10}
-                    textAnchor="middle"
-                    fontSize={10.5}
+                    textAnchor="end"
+                    fontSize={10.2}
                     fontWeight={600}
                     fill="#945f0f"
                     fontFamily="var(--font-mono)"
@@ -170,14 +182,14 @@ export const LoopingMoreExplorer: React.FC<Props> = ({ data }) => {
                     T_train = {trainT}
                   </text>
                   <text
-                    x={(sx(trainT) + (W - pad.r)) / 2}
-                    y={pad.t + 16}
-                    textAnchor="middle"
-                    fontSize={10}
+                    x={sx(trainT) + 8}
+                    y={pad.t - 10}
+                    textAnchor="start"
+                    fontSize={10.2}
                     fill="#945f0f"
                     fontFamily="var(--font-mono)"
                   >
-                    Extrapolated (unseen during training)
+                    Extrapolated (t &gt; {trainT})
                   </text>
                 </>
               )}
@@ -278,17 +290,6 @@ export const LoopingMoreExplorer: React.FC<Props> = ({ data }) => {
                   />
                 ))}
 
-              {/* Legend */}
-              <g transform={`translate(${pad.l + 10}, ${pad.t - 18})`}>
-                <line x1={0} y1={0} x2={16} y2={0} stroke="#1d4e89" strokeWidth={2.4} />
-                <text x={22} y={4} fontSize={11} fontWeight={600} fill="#18181b">
-                  Looped ConvNeXt CNN
-                </text>
-                <line x1={174} y1={0} x2={190} y2={0} stroke="#c84b31" strokeWidth={2.4} />
-                <text x={196} y={4} fontSize={11} fontWeight={600} fill="#18181b">
-                  Looped ViT
-                </text>
-              </g>
             </svg>
           </div>
 

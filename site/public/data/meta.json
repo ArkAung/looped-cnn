@@ -11,10 +11,10 @@
     "maxDiffLooped": 3.784894943237305e-05,
     "maxDiffNormal": 1.3977289199829102e-05
   },
-  "updatedAt": "2026-12-31T06:09:56.061987+00:00",
-  "act1Status": "smoke",
-  "act1Hardware": "CPU",
-  "act1Epochs": 2,
+  "updatedAt": "2026-12-31T06:21:56.489885+00:00",
+  "act1Status": "gpu_trained",
+  "act1Hardware": "Tesla T4",
+  "act1Epochs": 40,
   "act1AblationsStatus": "gpu_trained",
   "act1AblationsHardware": "Tesla T4"
 }
