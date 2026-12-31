@@ -685,6 +685,12 @@ code {
   align-items: start;
 }
 
+.grid-2 > *,
+.grid-3 > *,
+.grid-aside > * {
+  min-width: 0;
+}
+
 @media (max-width: 820px) {
   .grid-2,
   .grid-3,

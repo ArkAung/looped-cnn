@@ -102,7 +102,7 @@ export const InteractiveUnroller: React.FC = () => {
               marginBottom: 10,
             }}
           >
-            Computational Graph — {mode === 'looped' ? 'Shared Weights f_θ' : 'Distinct Weights'}
+            Computational Graph — {mode === 'looped' ? 'Shared Weights fθ' : 'Distinct Weights'}
           </div>
           <svg
             viewBox="0 0 540 210"
@@ -182,7 +182,7 @@ export const InteractiveUnroller: React.FC = () => {
                   strokeWidth={1.5}
                 />
                 <text x={276} y={102} textAnchor="middle" fontSize={13} fontWeight={700} fill="#ffffff">
-                  f_θ (shared)
+                  fθ (shared)
                 </text>
                 <text x={276} y={120} textAnchor="middle" fontSize={10} fill="#dce9f7">
                   1 unique block
@@ -245,29 +245,36 @@ export const InteractiveUnroller: React.FC = () => {
               Head
             </text>
             <text x={490} y={118} textAnchor="middle" fontSize={10} fill="#5f5d57">
-              ŷ(h_T)
+              ŷ(hₜ)
             </text>
           </svg>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
-            <div className="metric-chip">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(92px, 1fr))',
+              gap: 8,
+              marginTop: 14,
+            }}
+          >
+            <div className="metric-chip" style={{ minWidth: 0 }}>
               <span className="k">Unique Blocks</span>
               <span className="v">{uniqueBlocks}</span>
             </div>
-            <div className="metric-chip">
-              <span className="k">Effective Depth</span>
+            <div className="metric-chip" style={{ minWidth: 0 }}>
+              <span className="k">Eff. Depth</span>
               <span className="v">{effectiveSteps}</span>
             </div>
-            <div className="metric-chip">
+            <div className="metric-chip" style={{ minWidth: 0 }}>
               <span className="k">Est. Params</span>
               <span className="v">{totalParamsM.toFixed(2)}M</span>
             </div>
-            <div className="metric-chip">
+            <div className="metric-chip" style={{ minWidth: 0 }}>
               <span className="k">Est. FLOPs</span>
               <span className="v">{totalFlopsG.toFixed(2)}G</span>
             </div>
-            <div className="metric-chip">
-              <span className="k">Receptive Field</span>
+            <div className="metric-chip" style={{ minWidth: 0 }}>
+              <span className="k">Rec. Field</span>
               <span className="v">{rfWidth}×{rfWidth}</span>
             </div>
           </div>

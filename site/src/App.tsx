@@ -60,20 +60,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting);
-        if (visible.length > 0) {
-          setActiveSection(visible[0].target.id);
+    const onScroll = () => {
+      const threshold = 160;
+      let current = TOC_ITEMS[0].id;
+      for (const item of TOC_ITEMS) {
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top <= threshold) {
+          current = item.id;
         }
-      },
-      { rootMargin: '-20% 0px -65% 0px' }
-    );
-    TOC_ITEMS.forEach((item) => {
-      const el = document.getElementById(item.id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
+      }
+      setActiveSection(current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   const isSmoke =
@@ -420,7 +420,7 @@ export default function App() {
               like parameter compression—Act 2 is the <strong>payoff</strong>. Inspired by{' '}
               <em>Deep Thinking</em> (Schwarzschild et al., 2021; Bansal et al., 2022), we train
               three models solely on small <strong>9×9 and 13×13 2D mazes</strong> with a fixed
-              training budget of <code>T_train = {act2?.trainSteps ?? 20}</code> iterations:
+              training budget of <Tex tex={`T_{\\text{train}} = ${act2?.trainSteps ?? 20}`} /> iterations:
               <Sidenote title="Why mazes defeat fixed CNNs">
                 A fixed-depth CNN has a rigid receptive-field radius. When a winding corridor is
                 longer than its receptive field, no amount of extra parameters lets it trace start

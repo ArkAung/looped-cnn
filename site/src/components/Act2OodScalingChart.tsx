@@ -246,55 +246,57 @@ export const Act2OodScalingChart: React.FC<{
         </div>
 
         {/* Summary table across all grid sizes */}
-        <div style={{ background: '#faf9f6', border: '1px solid var(--border)', borderRadius: 6, padding: 14 }}>
+        <div style={{ background: '#faf9f6', border: '1px solid var(--border)', borderRadius: 6, padding: 14, minWidth: 0 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-muted)', marginBottom: 8 }}>
             Peak {metric === 'exactAcc' ? 'Exact Match' : 'Path F1'} Across All Sizes
           </div>
-          <table className="data-table" style={{ fontSize: 11.5 }}>
-            <thead>
-              <tr>
-                <th>Size</th>
-                <th className="num">Mean Len</th>
-                {data.models.map((m) => (
-                  <th key={m.id} className="num" style={{ color: MODEL_COLORS[m.id] }}>
-                    {m.id === 'maze_cnn_normal' ? 'Normal' : m.id === 'maze_cnn_looped' ? 'Loop CNN' : 'Loop ViT'}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sizes.map((sz) => {
-                const k = `${sz}x${sz}`;
-                const len = data.models[0]?.ood[k]?.meanPathLen ?? 0;
-                return (
-                  <tr
-                    key={k}
-                    className={sz === selectedSize ? 'highlight' : undefined}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => setSelectedSize(sz)}
-                  >
-                    <td>
-                      <strong>{k}</strong>{' '}
-                      <span style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
-                        {data.trainSizes.includes(sz) ? 'ID' : 'OOD'}
-                      </span>
-                    </td>
-                    <td className="num">{len.toFixed(0)}</td>
-                    {data.models.map((m) => {
-                      const entry = m.ood[k];
-                      const best = entry ? Math.max(...entry.results.map((r) => r[metric])) : 0;
-                      return (
-                        <td key={m.id} className="num">
-                          {(best * 100).toFixed(1)}%
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <div style={{ marginTop: 10, fontSize: 11, color: 'var(--ink-muted)' }}>
+          <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+            <table className="data-table" style={{ fontSize: 11.5 }}>
+              <thead>
+                <tr>
+                  <th>Size</th>
+                  <th className="num">Mean Len</th>
+                  {data.models.map((m) => (
+                    <th key={m.id} className="num" style={{ color: MODEL_COLORS[m.id] }}>
+                      {m.id === 'maze_cnn_normal' ? 'Normal' : m.id === 'maze_cnn_looped' ? 'Loop CNN' : 'Loop ViT'}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {sizes.map((sz) => {
+                  const k = `${sz}x${sz}`;
+                  const len = data.models[0]?.ood[k]?.meanPathLen ?? 0;
+                  return (
+                    <tr
+                      key={k}
+                      className={sz === selectedSize ? 'highlight' : undefined}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setSelectedSize(sz)}
+                    >
+                      <td>
+                        <strong>{k}</strong>{' '}
+                        <span style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
+                          {data.trainSizes.includes(sz) ? 'ID' : 'OOD'}
+                        </span>
+                      </td>
+                      <td className="num">{len.toFixed(0)}</td>
+                      {data.models.map((m) => {
+                        const entry = m.ood[k];
+                        const best = entry ? Math.max(...entry.results.map((r) => r[metric])) : 0;
+                        return (
+                          <td key={m.id} className="num">
+                            {(best * 100).toFixed(1)}%
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ marginTop: 10, fontSize: 11, color: 'var(--ink-muted)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
             Model parameter counts:{' '}
             {data.models.map((m) => `${m.id === 'maze_cnn_normal' ? 'Normal' : m.id === 'maze_cnn_looped' ? 'Loop CNN' : 'Loop ViT'}: ${(m.params / 1000).toFixed(0)}K`).join(' · ')}.
           </div>

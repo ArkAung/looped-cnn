@@ -383,7 +383,7 @@ export const LiveMazePlayground: React.FC = () => {
           Draw or erase walls on the left maze, move <span style={{ color: '#197a6e', fontWeight: 600 }}>Start</span> or{' '}
           <span style={{ color: '#d9381e', fontWeight: 600 }}>Goal</span>, and click <strong>Solve Live</strong>.
           Faint dots mark the true BFS shortest path. Switch to <strong>Latent Delta</strong> to watch
-          the wave of state updates <code>‖h_t − h_{'{t−1}'}‖</code> travel down corridors in real time!
+          the wave of state updates <code>‖hₜ − hₜ₋₁‖</code> travel down corridors in real time!
           {result && (
             <>
               {' '}({maxSteps} loop steps executed in <strong>{result.inferenceMs.toFixed(0)} ms</strong> on your device.)

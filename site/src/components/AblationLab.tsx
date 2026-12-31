@@ -224,7 +224,7 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
             ]}
           />
           <MiniLineChart
-            title="Relative Residual ||h_t − h_{t−1}|| / ||h_t||"
+            title="Relative Residual ‖hₜ − hₜ₋₁‖ / ‖hₜ‖"
             yLabel="Relative Delta"
             refX={data.defaultSteps}
             series={[
