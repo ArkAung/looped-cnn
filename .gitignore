@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Data & Checkpoints
+data/
+checkpoints/
+artifacts/
+tmp_kaggle/
+*.pt
+*.pth
+*.npz
+*.tgz
+*.tar.gz
+*.zip
+
+# Node / Vite
+site/node_modules/
+site/dist/
+site/.vite/
+site/public/ort/
+
+# OS / IDE
+.DS_Store
+.env
+*.swp
