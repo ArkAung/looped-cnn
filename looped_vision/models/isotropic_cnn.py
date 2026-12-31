@@ -93,6 +93,7 @@ class IsotropicCNN(nn.Module):
         x: torch.Tensor,
         steps: int | None = None,
         return_trajectory: bool = False,
+        return_internals: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, Any]]:
         total_steps = self.default_steps if steps is None else steps
         if self.mode != "looped" and total_steps != self.default_steps:
@@ -113,10 +114,13 @@ class IsotropicCNN(nn.Module):
 
         step_logits: list[torch.Tensor] = []
         energy_maps: list[torch.Tensor] = []
+        delta_maps: list[torch.Tensor] = []
         rel_residuals: list[torch.Tensor] = []
         feat_vecs: list[torch.Tensor] = []
         act_means: list[torch.Tensor] = []
         act_stds: list[torch.Tensor] = []
+        substep_norms: list[dict[str, float]] = []
+        raw_states: list[torch.Tensor] = []
 
         for t in range(total_steps):
             h_prev = h
@@ -125,13 +129,19 @@ class IsotropicCNN(nn.Module):
             if self.step_embeddings is not None:
                 idx = min(t, self.step_embeddings.num_embeddings - 1)
                 s_emb = self.step_embeddings.weight[idx]
-            h = blk(h, x0=x0, step_emb=s_emb)
+            if return_internals:
+                h, s_norms = blk(h, x0=x0, step_emb=s_emb, return_substeps=True)
+                substep_norms.append(s_norms)
+                raw_states.append(h.detach().cpu())
+            else:
+                h = blk(h, x0=x0, step_emb=s_emb)
 
             logits_t = self._classify(h)
             step_logits.append(logits_t)
 
-            # L2 spatial activation energy map: (B, H', W')
+            # L2 spatial activation energy & edit delta maps: (B, H', W')
             energy_maps.append(h.norm(dim=1))
+            delta_maps.append((h - h_prev).norm(dim=1))
 
             # Relative residual ||h_t - h_{t-1}||_2 / (||h_t||_2 + eps)
             diff_norm = (h - h_prev).flatten(1).norm(dim=1)
@@ -153,10 +163,14 @@ class IsotropicCNN(nn.Module):
         traj: dict[str, Any] = {
             "step_logits": torch.stack(step_logits, dim=0),        # (T, B, K)
             "energy_maps": torch.stack(energy_maps, dim=0),        # (T, B, H', W')
+            "delta_maps": torch.stack(delta_maps, dim=0),          # (T, B, H', W')
             "rel_residuals": torch.stack(rel_residuals, dim=0),    # (T, B)
             "feat_vecs": torch.stack(feat_vecs, dim=0),            # (T, B, C)
             "cos_to_final": cos_to_final,                          # (T, B)
             "act_means": torch.stack(act_means, dim=0),            # (T,)
             "act_stds": torch.stack(act_stds, dim=0),              # (T,)
         }
+        if return_internals:
+            traj["substep_norms"] = substep_norms
+            traj["raw_states"] = torch.stack(raw_states, dim=0)    # (T, B, C, H', W')
         return step_logits[-1], traj

@@ -56,6 +56,17 @@ JOBS = {
             "--ckpt-dir /kaggle/working/ckpt"
         ),
     },
+    "act1_internals": {
+        "slug": "looped-cnn-act-1-internals",
+        "title": "Looped CNN Act 1 Internals",
+        "kind": "act1_internals",
+        "command": (
+            "python scripts/run_act1_internals.py "
+            "--epochs 40 --batch-size 128 --cache-in-ram "
+            "--data-dir /kaggle/working/data "
+            "--output-dir /kaggle/working/out"
+        ),
+    },
 }
 
 
@@ -154,6 +165,33 @@ if kind in ("act1_main", "act1_ablations") and n_gpu >= 2:
         shutil.copy2(o0 / "meta.json", out_dir / "meta.json")
     for p in (o0, o1):
         shutil.rmtree(p, ignore_errors=True)
+elif kind == "act1_internals" and n_gpu >= 2:
+    # Pre-build shared uint8 tensor cache once so both GPU workers start immediately
+    sys.path.insert(0, str(repo))
+    from looped_vision.data.imagenette import build_imagenette_loaders
+    build_imagenette_loaders("/kaggle/working/data", image_size=128, batch_size=128, cache_in_ram=True)
+    print(f"Shared tensor cache ready at {{time.time() - t0:.1f}}s")
+
+    ckpt_dir = work / "ckpt"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
+    c0 = base_cmd + f" --model iso_cnn_looped_1x8 --train-only --ckpt-dir {{ckpt_dir}}"
+    c1 = base_cmd + f" --model vit_looped --train-only --ckpt-dir {{ckpt_dir}}"
+
+    env0 = os.environ.copy(); env0["CUDA_VISIBLE_DEVICES"] = "0"; env0["PYTHONUNBUFFERED"] = "1"
+    env1 = os.environ.copy(); env1["CUDA_VISIBLE_DEVICES"] = "1"; env1["PYTHONUNBUFFERED"] = "1"
+    print("=== Launching 2 parallel T4 internals workers ===")
+    print("  GPU 0:", c0)
+    print("  GPU 1:", c1)
+    p0 = subprocess.Popen(c0, shell=True, cwd=str(repo), env=env0)
+    p1 = subprocess.Popen(c1, shell=True, cwd=str(repo), env=env1)
+    rc0, rc1 = p0.wait(), p1.wait()
+    if rc0 != 0 or rc1 != 0:
+        raise RuntimeError(f"Internals worker failed: rc0={{rc0}}, rc1={{rc1}}")
+
+    merge_cmd = base_cmd + f" --merge-ckpts --ckpt-dir {{ckpt_dir}}"
+    print("=== Merging checkpoints & extracting shared microscope ===")
+    print(" ", merge_cmd)
+    subprocess.run(merge_cmd, shell=True, cwd=str(repo), env=env0, check=True)
 else:
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"

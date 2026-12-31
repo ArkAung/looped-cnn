@@ -83,6 +83,8 @@ class IsotropicViT(nn.Module):
         x: torch.Tensor,
         steps: int | None = None,
         return_trajectory: bool = False,
+        return_attn: bool = False,
+        return_internals: bool = False,
     ) -> torch.Tensor | tuple[torch.Tensor, dict[str, Any]]:
         total_steps = self.default_steps if steps is None else steps
         if self.mode != "looped":
@@ -103,16 +105,31 @@ class IsotropicViT(nn.Module):
 
         step_logits: list[torch.Tensor] = []
         energy_maps: list[torch.Tensor] = []
+        delta_maps: list[torch.Tensor] = []
         rel_residuals: list[torch.Tensor] = []
         feat_vecs: list[torch.Tensor] = []
+        attn_weights: list[torch.Tensor] = []
+        substep_norms: list[dict[str, float]] = []
+        raw_states: list[torch.Tensor] = []
 
         for t in range(total_steps):
             h_prev = h
             blk = self.blocks[t % self.num_unique_blocks]
-            h = blk(h, x0=x0)
+            if return_attn or return_internals:
+                h, attn_w, s_norms = blk(
+                    h, x0=x0, return_attn=return_attn, return_substeps=return_internals
+                )
+                if return_attn and attn_w is not None:
+                    attn_weights.append(attn_w.detach().cpu())
+                if return_internals and s_norms is not None:
+                    substep_norms.append(s_norms)
+                    raw_states.append(h.detach().transpose(1, 2).reshape(b, c, hp, wp).cpu())
+            else:
+                h = blk(h, x0=x0)
 
             step_logits.append(self._classify(h))
             energy_maps.append(h.norm(dim=-1).view(b, hp, wp))
+            delta_maps.append((h - h_prev).norm(dim=-1).view(b, hp, wp))
             diff = (h - h_prev).flatten(1).norm(dim=1)
             denom = h.flatten(1).norm(dim=1).clamp_min(1e-6)
             rel_residuals.append(diff / denom)
@@ -123,10 +140,17 @@ class IsotropicViT(nn.Module):
             [F.cosine_similarity(v, final_vec, dim=1) for v in feat_vecs], dim=0
         )
 
-        return step_logits[-1], {
+        traj: dict[str, Any] = {
             "step_logits": torch.stack(step_logits, dim=0),
             "energy_maps": torch.stack(energy_maps, dim=0),
+            "delta_maps": torch.stack(delta_maps, dim=0),
             "rel_residuals": torch.stack(rel_residuals, dim=0),
             "feat_vecs": torch.stack(feat_vecs, dim=0),
             "cos_to_final": cos_to_final,
         }
+        if return_attn and attn_weights:
+            traj["attn_weights"] = torch.stack(attn_weights, dim=0)  # (T, B, H, N, N)
+        if return_internals:
+            traj["substep_norms"] = substep_norms
+            traj["raw_states"] = torch.stack(raw_states, dim=0)      # (T, B, C, H', W')
+        return step_logits[-1], traj

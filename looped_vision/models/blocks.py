@@ -71,20 +71,36 @@ class ConvNeXtLoopBlock(nn.Module):
         h: torch.Tensor,
         x0: torch.Tensor | None = None,
         step_emb: torch.Tensor | None = None,
-    ) -> torch.Tensor:
+        return_substeps: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, dict[str, float]]:
         residual = h
         x = h
+        n_in = float(h.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         if self.use_input_injection and x0 is not None and self.inject is not None:
             x = self.inject(torch.cat([h, x0], dim=1))
+        n_inj = float(x.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         if step_emb is not None:
             x = x + step_emb.view(1, -1, 1, 1)
 
         x = self.dwconv(x)
+        n_dw = float(x.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         x = self.norm(x)
         x = self.pwconv1(x)
         x = self.act(x)
         x = self.pwconv2(x)
-        return residual + self.gamma * x
+        n_mlp = float(x.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
+        delta = self.gamma * x
+        out = residual + delta
+        if not return_substeps:
+            return out
+        n_delta = float(delta.flatten(1).norm(dim=1).mean().item())
+        return out, {
+            "hIn": round(n_in, 3),
+            "afterInject": round(n_inj, 3),
+            "afterSpatial": round(n_dw, 3),
+            "afterMlp": round(n_mlp, 3),
+            "scaledDelta": round(n_delta, 3),
+        }
 
 
 class ResNetStageBlock(nn.Module):
@@ -147,15 +163,40 @@ class TransformerLoopBlock(nn.Module):
         h: torch.Tensor,
         x0: torch.Tensor | None = None,
         step_emb: torch.Tensor | None = None,
-    ) -> torch.Tensor:
+        return_attn: bool = False,
+        return_substeps: bool = False,
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor | None, dict[str, float] | None]:
         x = h
+        n_in = float(h.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         if self.use_input_injection and x0 is not None and self.inject is not None:
             x = self.inject(torch.cat([h, x0], dim=-1))
+        n_inj = float(x.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         if step_emb is not None:
             x = x + step_emb.view(1, 1, -1)
 
         qkv = self.norm1(x)
-        attn_out, _ = self.attn(qkv, qkv, qkv, need_weights=False)
+        attn_out, attn_w = self.attn(
+            qkv,
+            qkv,
+            qkv,
+            need_weights=return_attn,
+            average_attn_weights=False if return_attn else True,
+        )
+        n_attn = float(attn_out.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         h = h + self.gamma1 * attn_out
-        h = h + self.gamma2 * self.mlp(self.norm2(h))
-        return h
+        mlp_out = self.mlp(self.norm2(h))
+        n_mlp = float(mlp_out.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
+        delta2 = self.gamma2 * mlp_out
+        h = h + delta2
+        if not return_attn and not return_substeps:
+            return h
+        substeps = None
+        if return_substeps:
+            substeps = {
+                "hIn": round(n_in, 3),
+                "afterInject": round(n_inj, 3),
+                "afterSpatial": round(n_attn, 3),
+                "afterMlp": round(n_mlp, 3),
+                "scaledDelta": round(float((self.gamma1 * attn_out + delta2).flatten(1).norm(dim=1).mean().item()), 3),
+            }
+        return h, attn_w, substeps
