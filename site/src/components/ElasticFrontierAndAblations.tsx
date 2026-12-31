@@ -1,0 +1,333 @@
+import React, { useMemo, useState } from 'react';
+import { Act1AblationsData, Act1BenchmarksData } from '../types/data';
+import { EditorialStage, MathDrawerTrigger } from './EditorialChrome';
+import { PALETTE } from '../styles/palette';
+import { Tex } from './Math';
+
+interface Props {
+  benchmarks: Act1BenchmarksData | null;
+  ablations: Act1AblationsData | null;
+}
+
+function modelColor(id: string): string {
+  if (id.includes('vit_looped')) return PALETTE.vit;
+  if (id.includes('vit_deep')) return PALETTE.vitDeep;
+  if (id.includes('pyr_resnet_looped')) return PALETTE.recall;
+  if (id.includes('pyr_resnet_normal')) return PALETTE.pyrNormal;
+  if (id.includes('iso_cnn_looped')) return PALETTE.cnn;
+  if (id.includes('shallow')) return PALETTE.shallow;
+  return PALETTE.deep;
+}
+
+export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablations }) => {
+  const [axis, setAxis] = useState<'params' | 'flops'>('params');
+  const [tTest, setTTest] = useState(8);
+  const [ablTab, setAblTab] = useState<'norm' | 'injection' | 'supervision'>('norm');
+  const [bnStep, setBnStep] = useState(8);
+
+  const models = benchmarks?.models ?? [];
+
+  const W = 640;
+  const H = 265;
+  const pad = { l: 56, r: 28, t: 24, b: 44 };
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+
+  const xMax = axis === 'params' ? 7.2 : 4.2;
+  const yMin = 0.72;
+  const yMax = 0.88;
+  const sx = (v: number) => pad.l + (Math.min(xMax, Math.max(0, v)) / xMax) * plotW;
+  const sy = (v: number) => pad.t + plotH - ((Math.min(yMax, Math.max(yMin, v)) - yMin) / (yMax - yMin)) * plotH;
+
+  // Approximate FLOPs scaling with T_test for looped models
+  const scaledPoint = (m: Act1BenchmarksData['models'][number], t: number) => {
+    const baseFlopsG = m.flops / 1e9;
+    const isLooped = m.kind === 'looped' && m.family !== 'Pyramidal ResNet';
+    const xVal =
+      axis === 'params'
+        ? m.params / 1e6
+        : isLooped
+          ? baseFlopsG * (0.28 + 0.72 * (t / 8))
+          : baseFlopsG;
+    const accArr = m.dynamics.stepAccuracies;
+    const yVal =
+      isLooped && accArr.length > 0
+        ? accArr[Math.min(t - 1, accArr.length - 1)]
+        : m.bestValAcc;
+    return { xVal, yVal };
+  };
+
+  // Real BatchNorm collision Gaussian stats from act1_ablations.json
+  const ablBase = ablations?.ablations.find((a) => a.id === 'abl_baseline_ln_inj_prog');
+  const ablBn = ablations?.ablations.find((a) => a.id === 'abl_batchnorm_trap');
+  const ablNoInj = ablations?.ablations.find((a) => a.id === 'abl_no_input_injection');
+  const ablFinal = ablations?.ablations.find((a) => a.id === 'abl_final_loss_only');
+  const ablStep = ablations?.ablations.find((a) => a.id === 'abl_step_embed');
+
+  const activeAblFocus = useMemo(() => {
+    if (ablTab === 'norm') return [ablBase, ablBn].filter(Boolean);
+    if (ablTab === 'injection') return [ablBase, ablNoInj].filter(Boolean);
+    return [ablBase, ablFinal, ablStep].filter(Boolean);
+  }, [ablTab, ablBase, ablBn, ablNoInj, ablFinal, ablStep]);
+
+  const bnMeans = ablBn?.dynamics.actMeans ?? [];
+  const bnStds = ablBn?.dynamics.actStds ?? [];
+  const meanOfMeans = bnMeans.length ? bnMeans.slice(0, 8).reduce((a, b) => a + b, 0) / Math.min(8, bnMeans.length) : 0;
+  const meanOfStds = bnStds.length ? bnStds.slice(0, 8).reduce((a, b) => a + b, 0) / Math.min(8, bnStds.length) : 1;
+
+  const gaussianPath = (mu: number, sigma: number, xMin: number, xMaxG: number, gw: number, gh: number) => {
+    const s = Math.max(sigma, 0.08);
+    const pts: string[] = [];
+    const peak = 1 / (Math.sqrt(2 * Math.PI) * Math.max(meanOfStds, 0.15));
+    for (let i = 0; i <= 60; i++) {
+      const x = xMin + (i / 60) * (xMaxG - xMin);
+      const y = Math.exp(-0.5 * ((x - mu) / s) ** 2) / (Math.sqrt(2 * Math.PI) * s);
+      const px = (i / 60) * gw;
+      const py = gh - 16 - Math.min(1, y / (peak * 1.45)) * (gh - 28);
+      pts.push(`${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`);
+    }
+    return pts.join(' ');
+  };
+
+  return (
+    <EditorialStage
+      id="fig-frontier"
+      label="Lab 6"
+      title="Elastic Efficiency Frontier & Live Ablation Diagnostics"
+      controls={
+        <div className="ctrl-row">
+          <div className="seg-group">
+            <button type="button" className={`seg-btn ${axis === 'params' ? 'active' : ''}`} onClick={() => setAxis('params')}>
+              X: Params (M)
+            </button>
+            <button type="button" className={`seg-btn ${axis === 'flops' ? 'active' : ''}`} onClick={() => setAxis('flops')}>
+              X: FLOPs (G)
+            </button>
+          </div>
+          <label className="slider-wrap">
+            <span>Compute T_test = <strong>{tTest}</strong></span>
+            <input type="range" min={1} max={12} value={tTest} onChange={(e) => setTTest(Number(e.target.value))} style={{ width: 100 }} />
+          </label>
+        </div>
+      }
+      caption={
+        <>
+          <strong>Notice the stem confound:</strong> Our isotropic ConvNeXt CNN places{' '}
+          <strong>62.3%</strong> of its looped parameters (502K of 805K) inside its 3-layer strided
+          stem, which is why the 1-block shallow baseline already scores 83.5%. The looped ViT puts
+          only <strong>7.6%</strong> (37K of 485K) in its patch embedding, leaving far more headroom
+          for looping to do real work.
+          <br />
+          <MathDrawerTrigger label="Read Act 1 progressive loss formula" title="Progressive Supervision Loss">
+            <Tex display tex="\mathcal{L}_{\text{Act1}} = 0.65\,\mathrm{CE}(g(h_T), y) + 0.35 \sum_{t=1}^{T-1} \frac{t}{\sum_{j=1}^{T-1} j}\,\mathrm{CE}(g(h_t), y)" />
+            <p>
+              Applying the classifier head at every intermediate step keeps early representations
+              readable for anytime exiting, whereas final-step-only supervision collapses step-4
+              accuracy from 84.2% down to 67.4%.
+            </p>
+          </MathDrawerTrigger>
+        </>
+      }
+    >
+      <div className="grid-aside" style={{ alignItems: 'start', marginBottom: 22 }}>
+        {/* Elastic Frontier Scatter */}
+        <div>
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surface }}>
+            {[0.74, 0.78, 0.82, 0.86].map((yv) => (
+              <g key={yv}>
+                <line x1={pad.l} y1={sy(yv)} x2={W - pad.r} y2={sy(yv)} stroke="#e5e0d4" />
+                <text x={pad.l - 8} y={sy(yv) + 3.5} textAnchor="end" fontSize={10} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                  {(yv * 100).toFixed(0)}%
+                </text>
+              </g>
+            ))}
+            {(axis === 'params' ? [0, 2, 4, 6] : [0, 1, 2, 3, 4]).map((xv) => (
+              <g key={xv}>
+                <line x1={sx(xv)} y1={pad.t} x2={sx(xv)} y2={H - pad.b} stroke="#f0ece2" />
+                <text x={sx(xv)} y={H - pad.b + 18} textAnchor="middle" fontSize={10} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                  {axis === 'params' ? `${xv}M` : `${xv}G`}
+                </text>
+              </g>
+            ))}
+            <text x={pad.l + plotW / 2} y={H - 8} textAnchor="middle" fontSize={11} fill={PALETTE.inkSecondary}>
+              {axis === 'params' ? 'Stored Parameters (Millions)' : 'Inference Compute (GFLOPs at T_test)'}
+            </text>
+
+            {/* Trajectory ribbon for looped models when X = FLOPs */}
+            {axis === 'flops' &&
+              models
+                .filter((m) => m.kind === 'looped' && m.family !== 'Pyramidal ResNet')
+                .map((m) => {
+                  const pts = Array.from({ length: 12 }, (_, i) => {
+                    const p = scaledPoint(m, i + 1);
+                    return `${i === 0 ? 'M' : 'L'} ${sx(p.xVal).toFixed(1)} ${sy(p.yVal).toFixed(1)}`;
+                  }).join(' ');
+                  return <path key={`traj-${m.id}`} d={pts} fill="none" stroke={modelColor(m.id)} strokeWidth={1.6} opacity={0.38} strokeDasharray="3 3" />;
+                })}
+
+            {models.map((m) => {
+              const { xVal, yVal } = scaledPoint(m, tTest);
+              const col = modelColor(m.id);
+              const short = m.id
+                .replace('iso_cnn_looped_1x8', 'Loop CNN 1×8')
+                .replace('iso_cnn_looped_2x4', 'Cell CNN 2×4')
+                .replace('iso_cnn_shallow', 'Shallow CNN')
+                .replace('iso_cnn_deep', 'Deep CNN 8×')
+                .replace('pyr_resnet_normal', 'ResNet Normal')
+                .replace('pyr_resnet_looped', 'ResNet Loop')
+                .replace('vit_deep', 'Deep ViT 8×')
+                .replace('vit_looped', 'Loop ViT');
+              return (
+                <g key={m.id} style={{ transition: 'transform 0.35s ease' }}>
+                  <circle
+                    cx={sx(xVal)}
+                    cy={sy(yVal)}
+                    r={m.kind === 'looped' ? 6.5 : 5}
+                    fill={col}
+                    stroke="#fdfcf9"
+                    strokeWidth={1.6}
+                  />
+                  <text
+                    x={sx(xVal) + (xVal > xMax * 0.8 ? -8 : 8)}
+                    y={sy(yVal) + (m.id === 'iso_cnn_looped_2x4' ? -8 : m.id === 'iso_cnn_looped_1x8' ? 13 : 3.5)}
+                    textAnchor={xVal > xMax * 0.8 ? 'end' : 'start'}
+                    fontSize={9.6}
+                    fontWeight={m.kind === 'looped' ? 600 : 500}
+                    fill={PALETTE.ink}
+                  >
+                    {short}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        {/* Honest Stem vs Loop Parameter Breakdown */}
+        <div className="panel-rule-left">
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 10 }}>
+            Stem vs. Shared Block Parameters
+          </div>
+          {[
+            { label: 'Looped ConvNeXt (805K)', stem: 62.3, block: 37.4, head: 0.3, col: PALETTE.cnn },
+            { label: 'Looped ViT (485K)', stem: 7.6, block: 91.9, head: 0.5, col: PALETTE.vit },
+          ].map((row) => (
+            <div key={row.label} style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 11.2, fontWeight: 600, marginBottom: 4 }}>{row.label}</div>
+              <div style={{ display: 'flex', height: 14, border: `1px solid ${PALETTE.borderStrong}` }}>
+                <div style={{ width: `${row.stem}%`, background: PALETTE.shallow }} title={`Stem: ${row.stem}%`} />
+                <div style={{ width: `${row.block}%`, background: row.col }} title={`Shared Loop Block: ${row.block}%`} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.inkMuted, marginTop: 3 }}>
+                <span>Stem {row.stem}%</span>
+                <span>Shared block {row.block}%</span>
+              </div>
+            </div>
+          ))}
+          <div style={{ fontSize: 11.4, color: PALETTE.inkSecondary, lineHeight: 1.5, marginTop: 12 }}>
+            Switch X to <strong>FLOPs (G)</strong> and drag <strong>T_test</strong> to watch the
+            looped models slide along their dashed compute curves while deep unrolled models stay
+            locked at one fixed depth.
+          </div>
+        </div>
+      </div>
+
+      {/* Ablations + Live BatchNorm Gaussian Collision */}
+      <div style={{ borderTop: `1px solid ${PALETTE.borderStrong}`, paddingTop: 18 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 600 }}>Ablation Switchboard &amp; BatchNorm Distribution Drift</div>
+          <div className="seg-group">
+            <button type="button" className={`seg-btn ${ablTab === 'norm' ? 'active' : ''}`} onClick={() => setAblTab('norm')}>
+              BatchNorm Trap
+            </button>
+            <button type="button" className={`seg-btn ${ablTab === 'injection' ? 'active' : ''}`} onClick={() => setAblTab('injection')}>
+              Input Recall x₀
+            </button>
+            <button type="button" className={`seg-btn ${ablTab === 'supervision' ? 'active' : ''}`} onClick={() => setAblTab('supervision')}>
+              Progressive Loss &amp; Step Emb
+            </button>
+          </div>
+        </div>
+
+        <div className="grid-2" style={{ alignItems: 'start' }}>
+          {/* Step accuracy curves */}
+          <svg viewBox="0 0 420 200" style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surface }}>
+            {[0.6, 0.7, 0.8, 0.9].map((yv) => {
+              const y = 22 + (1 - (yv - 0.55) / 0.35) * 145;
+              return (
+                <g key={yv}>
+                  <line x1={42} y1={y} x2={402} y2={y} stroke="#e5e0d4" />
+                  <text x={36} y={y + 3} textAnchor="end" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                    {(yv * 100).toFixed(0)}%
+                  </text>
+                </g>
+              );
+            })}
+            {[1, 4, 8, 12, 16].map((t) => (
+              <text key={t} x={42 + ((t - 1) / 15) * 360} y={182} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                {t}
+              </text>
+            ))}
+            {activeAblFocus.map((rec, idx) => {
+              if (!rec) return null;
+              const colors = [PALETTE.cnn, PALETTE.vit, PALETTE.ochre];
+              const accs = rec.dynamics.stepAccuracies;
+              const d = accs
+                .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(42 + (i / Math.max(accs.length - 1, 1)) * 360).toFixed(1)} ${(22 + (1 - (Math.max(0.55, Math.min(0.9, v)) - 0.55) / 0.35) * 145).toFixed(1)}`)
+                .join(' ');
+              return <path key={rec.id} d={d} fill="none" stroke={colors[idx % colors.length]} strokeWidth={2.2} />;
+            })}
+            <text x={222} y={196} textAnchor="middle" fontSize={10} fill={PALETTE.inkSecondary}>
+              Accuracy across steps t = 1..16 (hover legend below)
+            </text>
+          </svg>
+
+          {/* Live BatchNorm Collision Visualizer using real actMeans & actStds */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <span style={{ fontSize: 11.6, fontWeight: 600 }}>
+                Shared BatchNorm Collision at t = {bnStep}
+              </span>
+              <input type="range" min={1} max={Math.max(1, bnStds.length)} value={bnStep} onChange={(e) => setBnStep(Number(e.target.value))} style={{ width: 120, accentColor: PALETTE.vit }} />
+            </div>
+            <svg viewBox="0 0 360 155" style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surfaceSubtle, border: `1px solid ${PALETTE.border}` }}>
+              <path
+                d={gaussianPath(meanOfMeans, meanOfStds, -4, 4, 360, 155)}
+                fill="rgba(166,38,38,0.08)"
+                stroke={PALETTE.danger}
+                strokeWidth={1.8}
+                strokeDasharray="4 3"
+              />
+              {bnStds.length > 0 && (
+                <path
+                  d={gaussianPath(bnMeans[bnStep - 1] ?? 0, bnStds[bnStep - 1] ?? 1, -4, 4, 360, 155)}
+                  fill="rgba(29,78,137,0.16)"
+                  stroke={PALETTE.cnn}
+                  strokeWidth={2.2}
+                />
+              )}
+              <text x={12} y={16} fontSize={9.5} fill={PALETTE.danger} fontFamily="var(--font-mono)">
+                -- Frozen running stats (σ={meanOfStds.toFixed(2)})
+              </text>
+              <text x={348} y={16} textAnchor="end" fontSize={9.5} fill={PALETTE.cnn} fontFamily="var(--font-mono)">
+                Actual step {bnStep} (σ={(bnStds[bnStep - 1] ?? 1).toFixed(2)})
+              </text>
+            </svg>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', fontSize: 10.6, marginTop: 8, color: PALETTE.inkSecondary }}>
+              {activeAblFocus.map((rec, idx) => {
+                if (!rec) return null;
+                const colors = [PALETTE.cnn, PALETTE.vit, PALETTE.ochre];
+                return (
+                  <span key={rec.id}>
+                    <span className="legend-dot" style={{ background: colors[idx % colors.length] }} />
+                    {rec.label} ({(rec.bestValAcc * 100).toFixed(1)}%)
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </EditorialStage>
+  );
+};
