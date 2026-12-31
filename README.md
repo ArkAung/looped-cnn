@@ -1,6 +1,6 @@
 # Depth Through Time: Looped Architectures in Vision
 
-An open, reproducible educational & research project exploring **looped architectures in computer vision** — comparing standard vs. weight-shared CNNs and ViTs across natural images (**Imagenette 128×128**) and algorithmic spatial reasoning (**2D Mazes**, out-of-distribution test-time compute scaling).
+An open, reproducible educational project exploring looped architectures in computer vision. This repository compares standard unrolled models with weight-shared looped CNNs and Vision Transformers across natural images (Imagenette at 128×128) and algorithmic spatial reasoning (2D maze solving with out-of-distribution test-time compute scaling).
 
 - **Interactive Explainer (GitHub Pages):** https://arkaung.github.io/looped-cnn/
 - **Act 1 Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/01_act1_imagenette.ipynb)
@@ -9,11 +9,11 @@ An open, reproducible educational & research project exploring **looped architec
 
 ## Project Structure
 
-- `looped_vision/` — Core PyTorch package (`models/`, `data/`, `training/`, `export/`).
-- `notebooks/` — Thin, reproducible Colab Pro notebooks (`T4` / `L4` / `A100`).
-- `scripts/` — Experiment CLI runners (`run_act1.py`, `run_act2.py`) and Kaggle GPU kernel runner (`kaggle_runner.py`).
-- `site/` — Distill.pub-style interactive explainer (React + TypeScript + Vite + KaTeX + `onnxruntime-web`).
-- `tests/` — Pytest suite covering forward shapes, FLOPs/params, maze BFS validity, progressive loss, and ONNX parity.
+- `looped_vision/`: Core PyTorch package (`models/`, `data/`, `training/`, `export/`).
+- `notebooks/`: Reproducible Colab Pro notebooks (`T4`, `L4`, or `A100`).
+- `scripts/`: Experiment CLI runners (`run_act1.py`, `run_act2.py`), verification helper (`verify_site_data.py`), and Kaggle GPU runner (`kaggle_runner.py`).
+- `site/`: Interactive explainer built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web`.
+- `tests/`: Pytest suite covering forward shapes, FLOPs and parameter counting, maze solvability, progressive loss, and ONNX parity.
 
 ## Quick Start (Local)
 

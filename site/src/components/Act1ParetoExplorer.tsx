@@ -84,11 +84,12 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
       }
       caption={
         <>
-          <strong>Reading the tradeoff.</strong> Switch between <em>Parameters</em> and{' '}
-          <em>FLOPs</em>. Weight-shared looped models shift sharply <strong>left</strong> on
-          parameters while holding near-equivalent FLOPs and accuracy — showing that on standard
-          natural-image classification, looping acts primarily as structured weight compression.
-          Click any point to inspect its epoch curve. ({data.hardware}, {data.epochs} epochs.)
+          <strong>Comparing parameters and computation.</strong> Switch the horizontal axis between{' '}
+          <em>Parameters</em> (stored weights) and <em>FLOPs</em> (floating-point operations per
+          forward pass). Weight-shared looped models move left on the parameter axis while staying
+          near their unrolled counterparts on FLOPs and accuracy. On natural image classification,
+          looping mainly reduces how many distinct weights the model has to store. Click any point
+          to inspect its training curve. ({data.hardware}, {data.epochs} epochs.)
         </>
       }
     >

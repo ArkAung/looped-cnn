@@ -184,10 +184,11 @@ export const Act1StepScrubber: React.FC<{ data: Act1SamplesData | null }> = ({ d
       }
       caption={
         <>
-          <strong>True label: {sample.trueClass}.</strong> Scrub past the training horizon (
-          <code>T = 8</code>) to watch how progressive supervision makes intermediate steps readable
-          while comparing the spatial activation energy{' '}
-          <code>‖h_t[y, x]‖₂</code> of a local <strong>Looped CNN</strong> versus a global{' '}
+          <strong>True label: {sample.trueClass}.</strong> Move the slider across loop steps to see
+          how the predicted class probabilities change when the shared block runs more times,
+          including past the training length of <code>T = 8</code>. The colored overlay shows the
+          spatial activation magnitude <code>‖hₜ[y, x]‖₂</code> (how strongly each region of the
+          16×16 feature grid responds) for the local <strong>Looped CNN</strong> beside the global{' '}
           <strong>Looped ViT</strong>.
         </>
       }

@@ -143,14 +143,14 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
       }
       caption={
         <>
-          <strong>Controlled single-variable ablations</strong> on Imagenette ({data.epochs} epochs,
-          all variants share the exact same Isotropic ConvNeXt skeleton).{' '}
+          <strong>Single-variable ablations</strong> on Imagenette ({data.epochs} epochs). Every
+          curve uses the same isotropic ConvNeXt-style architecture with one design choice changed.{' '}
           {tab === 'norm' &&
-            'Shared BatchNorm2d tracks a single running mean/variance across all loop iterations, causing distribution mismatch and activation-scale drift when iterated.'}
+            'Shared BatchNorm2d keeps one running mean and variance across every loop iteration, so the statistics measured on step 1 do not match the features produced on step 8.'}
           {tab === 'injection' &&
-            'Without feeding stem features x₀ back into each loop, repeated residual updates gradually forget fine input evidence—especially beyond T_train = 8.'}
+            'Without feeding the initial stem features x₀ back into each loop, repeated residual updates lose direct access to early visual details. That effect tends to grow when you run past T_train = 8.'}
           {tab === 'supervision' &&
-            'Final-step supervision turns intermediate iterations into unreadable latent states (flat early accuracy), whereas progressive loss builds smooth anytime refinement.'}
+            'When the loss is applied only to the final step, intermediate iterations are never trained to produce useful predictions, so early exits stay poor. Learned step embeddings tell the block which iteration it is on, which can help within the training range while complicating extrapolation past T_train.'}
         </>
       }
     >

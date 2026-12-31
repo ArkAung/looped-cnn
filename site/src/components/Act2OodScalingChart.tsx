@@ -132,11 +132,12 @@ export const Act2OodScalingChart: React.FC<{
       }
       caption={
         <>
-          <strong>Trained strictly on 9×9 and 13×13 mazes with T_train = {data.trainSteps}.</strong>{' '}
-          Sizes marked <code>OOD</code> are larger than any maze seen during training. A fixed-depth
-          CNN hits a hard receptive-field ceiling (dashed flat line). A looped recall CNN lets you
-          dial <code>T_test</code> upward at inference time to propagate signals further down
-          corridors.
+          <strong>Trained only on 9×9 and 13×13 mazes with T_train = {data.trainSteps}.</strong>{' '}
+          Grid sizes marked <code>ID</code> match the training sizes; sizes marked <code>OOD</code>{' '}
+          (out of distribution) are larger than any maze the models saw during training. The
+          fixed-depth CNN always executes the same number of layers, so it appears as a flat dashed
+          reference line. A looped model can run extra iterations at test time (<code>T_test</code>
+          ), giving signals more passes to travel along winding corridors.
         </>
       }
     >
@@ -308,7 +309,7 @@ export const Act2OodScalingChart: React.FC<{
         <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
             <div style={{ fontSize: 12.5, fontWeight: 600 }}>
-              Precomputed Rollout Inspector —{' '}
+              Precomputed Rollout Inspector:{' '}
               <span style={{ color: 'var(--ink-muted)', fontWeight: 400 }}>
                 {activeSample.size}×{activeSample.size} maze (optimal path length: {activeSample.pathLen})
               </span>

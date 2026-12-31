@@ -133,11 +133,13 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
       }
       caption={
         <>
-          <strong>Do looped vision blocks converge to a fixed point?</strong> Left panels track
-          relative update magnitude <code>‖hₜ − hₜ₋₁‖₂ / ‖hₜ‖₂</code> and cosine alignment
-          to the final state. Right panel shows the <strong>Linear CKA</strong> similarity matrix
-          across steps for <strong>{selected.label}</strong> — hover any cell to inspect how fast
-          representations stabilize across iterations.
+          <strong>How states evolve across iterations.</strong> The top-left chart measures the
+          relative step change <code>‖hₜ − hₜ₋₁‖₂ / ‖hₜ‖₂</code>; smaller values mean the hidden
+          state is barely moving from one iteration to the next. The bottom-left chart measures
+          cosine alignment with the final state. The right panel shows the pairwise{' '}
+          <strong>Linear CKA</strong> matrix (a similarity score from 0 to 1 comparing how
+          similarly two iterations organize a batch of images) for <strong>{selected.label}</strong>
+          . Hover any square to read the score between two steps.
         </>
       }
     >

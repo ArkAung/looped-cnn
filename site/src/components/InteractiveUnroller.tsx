@@ -82,11 +82,11 @@ export const InteractiveUnroller: React.FC = () => {
       }
       caption={
         <>
-          <strong>Interactive intuition.</strong> Hover or click any cell on the 2D feature grid to
-          inspect the exact receptive field of a single 3×3 convolutional step applied{' '}
-          <code>T</code> times. Notice how <strong>Looped</strong> decouples{' '}
-          <em>parameter count</em> from <em>compute depth</em>: every extra loop expands spatial
-          reach and adds FLOPs, without allocating a single extra weight matrix.
+          <strong>How looping separates parameters from computation.</strong> Hover or click any
+          cell on the 2D grid to see which input locations affect it after <code>T</code> passes of
+          a 3×3 convolution (this region is its <em>receptive field</em>). In the{' '}
+          <strong>Looped</strong> mode, each extra iteration expands the receptive field and adds
+          arithmetic work (FLOPs), while reusing the exact same set of learned weights.
         </>
       }
     >
@@ -102,7 +102,7 @@ export const InteractiveUnroller: React.FC = () => {
               marginBottom: 10,
             }}
           >
-            Computational Graph — {mode === 'looped' ? 'Shared Weights fθ' : 'Distinct Weights'}
+            Computational Graph: {mode === 'looped' ? 'Shared Weights fθ' : 'Distinct Weights'}
           </div>
           <svg
             viewBox="0 0 540 210"
