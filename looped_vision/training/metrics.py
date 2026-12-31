@@ -185,3 +185,84 @@ def evaluate_maze_grid(
     if return_residuals and res_accum is not None:
         out["relResiduals"] = [round(float(v / max(total_mazes, 1)), 5) for v in res_accum]
     return out
+
+
+@torch.no_grad()
+def evaluate_maze_grid_multi_budget(
+    model: nn.Module,
+    loader: DataLoader,
+    device: torch.device,
+    budgets: list[int],
+    return_residuals: bool = False,
+) -> tuple[list[dict[str, Any]], list[float]]:
+    """Evaluate exact-match & path F1 at ALL requested loop budgets in a SINGLE forward pass."""
+    model.eval()
+    sorted_b = sorted(set(budgets))
+    max_b = sorted_b[-1]
+    budget_set = set(sorted_b)
+
+    stats: dict[int, list[int]] = {b: [0, 0, 0, 0] for b in sorted_b}  # exact, tp, fp, fn
+    total_mazes = 0
+    res_accum: np.ndarray | None = None
+
+    for x, y in loader:
+        x = x.to(device, non_blocking=True)
+        y = y.to(device, non_blocking=True)
+        open_mask = x[:, 0] > 0.5
+        bsz = int(y.shape[0])
+        total_mazes += bsz
+
+        if hasattr(model, "step") and hasattr(model, "stem") and hasattr(model, "head"):
+            h = model.stem(x)
+            for t in range(1, max_b + 1):
+                h_prev = h
+                h = model.step(h, x)
+                if return_residuals:
+                    diff = (h - h_prev).flatten(1).norm(dim=1)
+                    denom = h.flatten(1).norm(dim=1).clamp_min(1e-6)
+                    rb = (diff / denom).sum().item()
+                    if res_accum is None:
+                        res_accum = np.zeros((max_b,), dtype=np.float64)
+                    res_accum[t - 1] += rb
+                if t in budget_set:
+                    logits = model.head(h)
+                    pred_m = logits.argmax(dim=1) * open_mask.long()
+                    st = stats[t]
+                    st[0] += int((pred_m == y).all(dim=(1, 2)).sum().item())
+                    st[1] += int(((pred_m == 1) & (y == 1)).sum().item())
+                    st[2] += int(((pred_m == 1) & (y == 0)).sum().item())
+                    st[3] += int(((pred_m == 0) & (y == 1)).sum().item())
+        else:
+            # Generic fallback (e.g. MazeLoopedViT / fixed-depth MazeDeepCNN)
+            _, traj = model(x, steps=max_b, return_trajectory=True)
+            step_logits = traj["step_logits"]
+            if return_residuals and "rel_residuals" in traj:
+                rb_arr = traj["rel_residuals"].sum(dim=1).cpu().numpy()
+                res_accum = rb_arr.astype(np.float64) if res_accum is None else res_accum + rb_arr
+            t_actual = step_logits.shape[0]
+            for b in sorted_b:
+                idx = min(b - 1, t_actual - 1)
+                pred_m = step_logits[idx].argmax(dim=1) * open_mask.long()
+                st = stats[b]
+                st[0] += int((pred_m == y).all(dim=(1, 2)).sum().item())
+                st[1] += int(((pred_m == 1) & (y == 1)).sum().item())
+                st[2] += int(((pred_m == 1) & (y == 0)).sum().item())
+                st[3] += int(((pred_m == 0) & (y == 1)).sum().item())
+
+    results = []
+    for b in sorted_b:
+        exact, tp, fp, fn = stats[b]
+        results.append(
+            {
+                "steps": b,
+                "exactAcc": round(float(exact / max(total_mazes, 1)), 4),
+                "pathF1": round(float((2 * tp) / max(2 * tp + fp + fn, 1)), 4),
+                "count": total_mazes,
+            }
+        )
+    res_curve = (
+        [round(float(v / max(total_mazes, 1)), 5) for v in res_accum]
+        if (return_residuals and res_accum is not None)
+        else []
+    )
+    return results, res_curve

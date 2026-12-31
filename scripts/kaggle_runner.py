@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Push, monitor, and download Kaggle GPU kernel runs for looped-cnn."""
+"""Push, monitor, and download Kaggle GPU (T4 x2) kernel runs for looped-cnn."""
 
 from __future__ import annotations
 
@@ -18,21 +18,25 @@ JOBS = {
     "act2_mazes": {
         "slug": "looped-cnn-act-2-mazes",
         "title": "Looped CNN Act 2 Mazes",
+        "kind": "act2",
         "command": (
             "python scripts/run_act2.py "
             "--data-dir /kaggle/working/data "
             "--output-dir /kaggle/working/out "
             "--ckpt-dir /kaggle/working/ckpt "
             "--epochs-normal 40 --epochs-looped 60 "
-            "--train-count 8000 --test-count 200"
+            "--batch-size 256 --train-count 8000 --test-count 200"
         ),
     },
     "act1_main": {
         "slug": "looped-cnn-act-1-main",
         "title": "Looped CNN Act 1 Main",
+        "kind": "act1_main",
+        "split_0": "iso_cnn_shallow,iso_cnn_deep,iso_cnn_looped_1x8,iso_cnn_looped_2x4",
+        "split_1": "pyr_resnet_normal,pyr_resnet_looped,vit_deep,vit_looped",
         "command": (
             "python scripts/run_act1.py "
-            "--mode main --epochs 50 --batch-size 128 "
+            "--mode main --epochs 50 --batch-size 128 --cache-in-ram "
             "--data-dir /kaggle/working/data "
             "--output-dir /kaggle/working/out "
             "--ckpt-dir /kaggle/working/ckpt"
@@ -41,9 +45,12 @@ JOBS = {
     "act1_ablations": {
         "slug": "looped-cnn-act-1-ablations",
         "title": "Looped CNN Act 1 Ablations",
+        "kind": "act1_ablations",
+        "split_0": "abl_baseline_ln_inj_prog,abl_batchnorm_trap,abl_no_input_injection",
+        "split_1": "abl_final_loss_only,abl_step_embed",
         "command": (
             "python scripts/run_act1.py "
-            "--mode ablations --epochs 50 --batch-size 128 "
+            "--mode ablations --epochs 50 --batch-size 128 --cache-in-ram "
             "--data-dir /kaggle/working/data "
             "--output-dir /kaggle/working/out "
             "--ckpt-dir /kaggle/working/ckpt"
@@ -65,51 +72,111 @@ def run_kaggle(args: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, env=kaggle_env(), text=True, capture_output=True)
 
 
-def make_runner_script(command: str) -> str:
-    return f"""import os, subprocess, sys, shutil
+def make_runner_script(job: dict) -> str:
+    cmd = job["command"]
+    kind = job["kind"]
+    split_0 = job.get("split_0", "")
+    split_1 = job.get("split_1", "")
+
+    return f"""import json, os, shutil, subprocess, sys, time
 from pathlib import Path
+import torch
 
 print("=== Environment Diagnostics ===")
 subprocess.run(["nvidia-smi"], check=False)
-import torch
-print("PyTorch:", torch.__version__, "CUDA:", torch.cuda.is_available())
-if torch.cuda.is_available():
-    print("GPU:", torch.cuda.get_device_name(0))
+n_gpu = torch.cuda.device_count()
+print("PyTorch:", torch.__version__, "CUDA:", torch.cuda.is_available(), "GPUs:", n_gpu)
+assert torch.cuda.is_available(), "CUDA GPU is required; refusing to run silently on CPU!"
+for i in range(n_gpu):
+    print(f"  GPU {{i}}: {{torch.cuda.get_device_name(i)}}")
 
 work = Path("/kaggle/working")
 repo = work / "repo"
 if repo.exists():
     shutil.rmtree(repo)
 
+t0 = time.time()
 subprocess.run(["git", "clone", "--depth", "1", "{REPO_URL}", str(repo)], check=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "onnx", "onnxscript", "onnxruntime"], check=True)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-e", str(repo), "--no-deps"], check=True)
-
-env = os.environ.copy()
-env["PYTHONUNBUFFERED"] = "1"
-cmd = {command!r}
-print("=== Running:", cmd)
-subprocess.run(cmd, shell=True, cwd=str(repo), env=env, check=True)
+print(f"Setup finished in {{time.time() - t0:.1f}}s")
 
 out_dir = work / "out"
+out_dir.mkdir(parents=True, exist_ok=True)
+kind = {kind!r}
+base_cmd = {cmd!r}
+
+if kind in ("act1_main", "act1_ablations") and n_gpu >= 2:
+    # Pre-download Imagenette once before launching 2 parallel GPU workers
+    sys.path.insert(0, str(repo))
+    from looped_vision.data.imagenette import download_imagenette
+    download_imagenette("/kaggle/working/data")
+
+    o0 = work / "out_g0"
+    o1 = work / "out_g1"
+    o0.mkdir(parents=True, exist_ok=True)
+    o1.mkdir(parents=True, exist_ok=True)
+    c0 = base_cmd.replace("/kaggle/working/out", str(o0)) + f" --model-ids {split_0}"
+    c1 = base_cmd.replace("/kaggle/working/out", str(o1)) + f" --model-ids {split_1}"
+
+    env0 = os.environ.copy(); env0["CUDA_VISIBLE_DEVICES"] = "0"; env0["PYTHONUNBUFFERED"] = "1"
+    env1 = os.environ.copy(); env1["CUDA_VISIBLE_DEVICES"] = "1"; env1["PYTHONUNBUFFERED"] = "1"
+    print("=== Launching 2 parallel T4 workers ===")
+    print("  GPU 0:", c0)
+    print("  GPU 1:", c1)
+    p0 = subprocess.Popen(c0, shell=True, cwd=str(repo), env=env0)
+    p1 = subprocess.Popen(c1, shell=True, cwd=str(repo), env=env1)
+    rc0, rc1 = p0.wait(), p1.wait()
+    if rc0 != 0 or rc1 != 0:
+        raise RuntimeError(f"Worker failed: rc0={{rc0}}, rc1={{rc1}}")
+
+    # Merge outputs cleanly into /kaggle/working/out
+    if kind == "act1_main":
+        d0 = json.loads((o0 / "act1_benchmarks.json").read_text())
+        d1 = json.loads((o1 / "act1_benchmarks.json").read_text())
+        d0["models"] = d0["models"] + d1["models"]
+        (out_dir / "act1_benchmarks.json").write_text(json.dumps(d0, separators=(",", ":")))
+
+        s0 = json.loads((o0 / "act1_samples.json").read_text())
+        s1 = json.loads((o1 / "act1_samples.json").read_text())
+        s0["models"].update(s1["models"])
+        (out_dir / "act1_samples.json").write_text(json.dumps(s0, separators=(",", ":")))
+
+        if (o0 / "samples").exists():
+            shutil.copytree(o0 / "samples", out_dir / "samples", dirs_exist_ok=True)
+        shutil.copy2(o0 / "meta.json", out_dir / "meta.json")
+    else:
+        d0 = json.loads((o0 / "act1_ablations.json").read_text())
+        d1 = json.loads((o1 / "act1_ablations.json").read_text())
+        d0["ablations"] = d0["ablations"] + d1["ablations"]
+        (out_dir / "act1_ablations.json").write_text(json.dumps(d0, separators=(",", ":")))
+        shutil.copy2(o0 / "meta.json", out_dir / "meta.json")
+    for p in (o0, o1):
+        shutil.rmtree(p, ignore_errors=True)
+else:
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    print("=== Running single-GPU:", base_cmd)
+    subprocess.run(base_cmd, shell=True, cwd=str(repo), env=env, check=True)
+
 print("=== Output files ===")
 for p in sorted(out_dir.rglob("*")):
     if p.is_file():
         print(f"  {{p.relative_to(out_dir)}} ({{p.stat().st_size / 1024:.1f}} KB)")
 
-# Clean up raw datasets & checkpoints from working dir so Kaggle output stays small and fast
 for cleanup in (repo, work / "data", work / "ckpt"):
     if cleanup.exists():
         shutil.rmtree(cleanup, ignore_errors=True)
+print(f"TOTAL_ELAPSED_S={{time.time() - t0:.1f}}")
 """
 
 
-def cmd_push(job_name: str) -> None:
+def cmd_push(job_name: str, timeout: int = 3600) -> None:
     job = JOBS[job_name]
     stage = Path("tmp_kaggle") / job_name
     stage.mkdir(parents=True, exist_ok=True)
     script_path = stage / "run.py"
-    script_path.write_text(make_runner_script(job["command"]), encoding="utf-8")
+    script_path.write_text(make_runner_script(job), encoding="utf-8")
 
     meta = {
         "id": f"{USERNAME}/{job['slug']}",
@@ -128,7 +195,7 @@ def cmd_push(job_name: str) -> None:
     }
     (stage / "kernel-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
-    res = run_kaggle(["kernels", "push", "-p", str(stage)])
+    res = run_kaggle(["kernels", "push", "-p", str(stage), "--accelerator", "NvidiaTeslaT4", "-t", str(timeout)])
     print(res.stdout)
     if res.returncode != 0:
         print(res.stderr, file=sys.stderr)
@@ -149,7 +216,7 @@ def cmd_download(job_name: str, dest: str) -> None:
     dest_path.mkdir(parents=True, exist_ok=True)
     res = run_kaggle(["kernels", "output", f"{USERNAME}/{job['slug']}", "-p", str(dest_path)])
     print(res.stdout.strip())
-    if res.returncode != 0:
+    if res.stderr.strip():
         print(res.stderr.strip(), file=sys.stderr)
         sys.exit(res.returncode)
 
@@ -159,6 +226,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="action", required=True)
     p_push = sub.add_parser("push")
     p_push.add_argument("job", choices=list(JOBS.keys()))
+    p_push.add_argument("--timeout", type=int, default=3600)
     p_stat = sub.add_parser("status")
     p_stat.add_argument("job", choices=list(JOBS.keys()))
     p_dl = sub.add_parser("download")
@@ -167,7 +235,7 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.action == "push":
-        cmd_push(args.job)
+        cmd_push(args.job, timeout=args.timeout)
     elif args.action == "status":
         cmd_status(args.job)
     elif args.action == "download":

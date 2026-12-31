@@ -74,6 +74,25 @@ def _ordered_image_folder(split_dir: Path, transform: transforms.Compose) -> dat
     return ds
 
 
+class _RAMImageDataset(Dataset):
+    """Pre-loads decoded RGB PIL images into RAM so repeated epochs avoid disk JPEG I/O."""
+
+    def __init__(self, base_ds: datasets.ImageFolder, transform: transforms.Compose) -> None:
+        self.transform = transform
+        self.images: list[Image.Image] = []
+        self.targets: list[int] = []
+        for path, target in base_ds.samples:
+            with Image.open(path) as img:
+                self.images.append(img.convert("RGB"))
+            self.targets.append(int(target))
+
+    def __len__(self) -> int:
+        return len(self.images)
+
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, int]:
+        return self.transform(self.images[idx]), self.targets[idx]
+
+
 def build_imagenette_loaders(
     data_dir: str | Path,
     image_size: int = 128,
@@ -82,12 +101,21 @@ def build_imagenette_loaders(
     max_train: int | None = None,
     max_val: int | None = None,
     seed: int = 42,
+    cache_in_ram: bool = False,
 ) -> tuple[DataLoader, DataLoader, Dataset]:
     """Return (train_loader, val_loader, val_dataset)."""
     extracted = download_imagenette(data_dir)
     train_tf, val_tf = _make_transforms(image_size)
-    train_ds: Dataset = _ordered_image_folder(extracted / "train", train_tf)
-    val_ds: Dataset = _ordered_image_folder(extracted / "val", val_tf)
+    train_folder = _ordered_image_folder(extracted / "train", train_tf)
+    val_folder = _ordered_image_folder(extracted / "val", val_tf)
+
+    if cache_in_ram:
+        print(f"Caching Imagenette ({len(train_folder)} train, {len(val_folder)} val) in RAM...")
+        train_ds: Dataset = _RAMImageDataset(train_folder, train_tf)
+        val_ds: Dataset = _RAMImageDataset(val_folder, val_tf)
+    else:
+        train_ds = train_folder
+        val_ds = val_folder
 
     rng = np.random.default_rng(seed)
     if max_train is not None and max_train < len(train_ds):
@@ -98,11 +126,12 @@ def build_imagenette_loaders(
         val_ds = Subset(val_ds, idx)
 
     pin = torch.cuda.is_available()
+    eff_workers = 0 if cache_in_ram else num_workers
     train_loader = DataLoader(
         train_ds,
         batch_size=batch_size,
         shuffle=True,
-        num_workers=num_workers,
+        num_workers=eff_workers,
         pin_memory=pin,
         drop_last=False,
     )
@@ -110,7 +139,7 @@ def build_imagenette_loaders(
         val_ds,
         batch_size=batch_size,
         shuffle=False,
-        num_workers=num_workers,
+        num_workers=eff_workers,
         pin_memory=pin,
     )
     return train_loader, val_loader, val_ds

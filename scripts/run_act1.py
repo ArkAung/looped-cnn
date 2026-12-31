@@ -256,8 +256,13 @@ def main() -> None:
     parser.add_argument("--num-workers", type=int, default=None)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--no-amp", action="store_true")
+    parser.add_argument("--cache-in-ram", action="store_true", help="Decode Imagenette into RAM once for fast GPU training.")
+    parser.add_argument("--model-ids", default="", help="Optional comma-separated subset of model IDs to run.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+
+    if torch.cuda.is_available():
+        torch.backends.cudnn.benchmark = True
 
     cfg = Act1Config(
         data_dir=args.data_dir,
@@ -288,9 +293,11 @@ def main() -> None:
     if args.lr is not None:
         cfg.lr = args.lr
 
+    selected_ids = {s.strip() for s in args.model_ids.split(",") if s.strip()}
+
     device = resolve_device(cfg.device)
     hw_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
-    print(f"Act 1 starting | mode={args.mode} | smoke={args.smoke} | device={device} ({hw_name})")
+    print(f"Act 1 starting | mode={args.mode} | smoke={args.smoke} | cache_ram={args.cache_in_ram} | device={device} ({hw_name})")
 
     train_loader, val_loader, val_ds = build_imagenette_loaders(
         data_dir=cfg.data_dir,
@@ -300,17 +307,19 @@ def main() -> None:
         max_train=max_train,
         max_val=max_val,
         seed=cfg.seed,
+        cache_in_ram=args.cache_in_ram,
     )
     out_dir = Path(cfg.output_dir)
     ckpt_dir = Path(args.ckpt_dir) if not args.smoke else None
 
     if args.mode in ("main", "all"):
+        specs = [s for s in ACT1_MAIN_MODELS if not selected_ids or s["id"] in selected_ids]
         sample_metas, sample_tensor = save_curated_samples(
             val_ds, output_dir=out_dir, num_samples=cfg.num_samples, thumb_size=cfg.image_size
         )
         trained_models: dict[str, nn.Module] = {}
         records: list[dict[str, Any]] = []
-        for spec in ACT1_MAIN_MODELS:
+        for spec in specs:
             model, rec = train_one_model(
                 spec,
                 train_loader,
@@ -346,8 +355,9 @@ def main() -> None:
         print(f"Wrote Act 1 main benchmarks & samples to {out_dir}")
 
     if args.mode in ("ablations", "all"):
+        specs = [s for s in ACT1_ABLATION_MODELS if not selected_ids or s["id"] in selected_ids]
         ablation_records: list[dict[str, Any]] = []
-        for spec in ACT1_ABLATION_MODELS:
+        for spec in specs:
             _, rec = train_one_model(
                 spec,
                 train_loader,

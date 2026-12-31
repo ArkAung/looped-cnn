@@ -22,7 +22,7 @@ from looped_vision.export.telemetry import update_meta, write_json
 from looped_vision.models.maze_models import MazeDeepCNN, MazeLoopedCNN
 from looped_vision.models.registry import build_act2_model, count_params, estimate_flops
 from looped_vision.training.losses import maze_cross_entropy_loss, maze_progressive_recall_step
-from looped_vision.training.metrics import evaluate_maze_grid
+from looped_vision.training.metrics import evaluate_maze_grid, evaluate_maze_grid_multi_budget
 
 
 def seed_everything(seed: int) -> None:
@@ -235,11 +235,15 @@ def main() -> None:
     parser.add_argument("--epochs-looped", type=int, default=None)
     parser.add_argument("--train-count", type=int, default=None)
     parser.add_argument("--test-count", type=int, default=None)
+    parser.add_argument("--batch-size", type=int, default=None)
     parser.add_argument("--channels", type=int, default=None)
     parser.add_argument("--device", default="auto")
     parser.add_argument("--no-amp", action="store_true")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+
+    if torch.cuda.is_available():
+        torch.backends.cudnn.benchmark = True
 
     cfg = Act2Config(
         data_dir=args.data_dir,
@@ -256,7 +260,7 @@ def main() -> None:
         cfg.eval_loop_budgets = [4, 8, 12, 16, 24, 32]
         cfg.epochs_normal = args.epochs_normal or 2
         cfg.epochs_looped = args.epochs_looped or 2
-        cfg.batch_size = 32
+        cfg.batch_size = args.batch_size or 32
         sample_sizes = [13, 19]
         sample_max_steps = 32
         run_status = "smoke"
@@ -268,14 +272,14 @@ def main() -> None:
         cfg.eval_loop_budgets = [4, 8, 12, 16, 20, 28, 40, 60, 80, 100]
         cfg.epochs_normal = args.epochs_normal or 40
         cfg.epochs_looped = args.epochs_looped or 60
-        cfg.batch_size = 128
+        cfg.batch_size = args.batch_size or 256
         sample_sizes = [13, 19, 25]
         sample_max_steps = 60
         run_status = "gpu_trained" if torch.cuda.is_available() else "cpu_trained"
 
     device = resolve_device(cfg.device)
     hw_name = torch.cuda.get_device_name(0) if device.type == "cuda" else "CPU"
-    print(f"Act 2 starting | smoke={args.smoke} | device={device} ({hw_name})")
+    print(f"Act 2 starting | smoke={args.smoke} | batch={cfg.batch_size} | device={device} ({hw_name})")
 
     # Generate train sets (9x9 and 13x13) and OOD test sets
     train_loaders: dict[int, DataLoader] = {}
@@ -300,7 +304,7 @@ def main() -> None:
     ckpt_dir = Path(args.ckpt_dir) if not args.smoke else None
 
     model_specs = [
-        ("maze_cnn_normal", "Deep Normal CNN (16×)", False, cfg.epochs_normal),
+        ("maze_cnn_normal", "Deep Normal CNN (20×)", False, cfg.epochs_normal),
         ("maze_cnn_looped", "Looped Recall CNN (1×T)", True, cfg.epochs_looped),
         ("maze_vit_looped", "Looped ViT (1×T)", True, cfg.epochs_looped),
     ]
@@ -322,20 +326,15 @@ def main() -> None:
         meta["label"] = label
         meta["isLooped"] = is_looped
 
-        # Evaluate across all grid sizes and test-time loop budgets
+        # Single-pass multi-budget evaluation across all grid sizes
         ood_results: dict[str, Any] = {}
         for sz in cfg.test_sizes:
             size_key = f"{sz}x{sz}"
             budgets = cfg.eval_loop_budgets if is_looped else [cfg.deep_depth]
-            by_budget: list[dict[str, Any]] = []
-            max_b = max(budgets)
-            res_curve: list[float] = []
-            for b in budgets:
-                want_res = (b == max_b) and (sz in (13, 25))
-                ev = evaluate_maze_grid(model, test_loaders[sz], device, steps=b, return_residuals=want_res)
-                if want_res and "relResiduals" in ev:
-                    res_curve = ev.pop("relResiduals")
-                by_budget.append({"steps": b, **ev})
+            want_res = sz in (13, 25)
+            by_budget, res_curve = evaluate_maze_grid_multi_budget(
+                model, test_loaders[sz], device, budgets=budgets, return_residuals=want_res
+            )
             ood_results[size_key] = {
                 "gridSize": sz,
                 "meanPathLen": round(float(test_arrays[sz][2].mean()), 1),
