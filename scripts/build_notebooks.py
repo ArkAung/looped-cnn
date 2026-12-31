@@ -56,12 +56,13 @@ Recommended runtime: **Colab Pro L4 (24 GB) or A100 (40 GB)** (~15–25 min tota
 import torch
 mem_gb = torch.cuda.get_device_properties(0).total_memory / 1e9 if torch.cuda.is_available() else 0
 batch_size = 128 if mem_gb >= 15 else 64
-epochs = 50
+epochs = 40
 
 !python scripts/run_act1.py \\
     --mode main \\
     --epochs {epochs} \\
     --batch-size {batch_size} \\
+    --cache-in-ram \\
     --data-dir ./data \\
     --output-dir ./site/public/data
 """),
@@ -131,8 +132,9 @@ Recommended runtime: **Colab Pro L4 / A100** (~12–20 min).
 !python scripts/run_act2.py \\
     --data-dir ./data \\
     --output-dir ./site/public/data \\
-    --epochs-normal 40 \\
-    --epochs-looped 60 \\
+    --epochs-normal 20 \\
+    --epochs-looped 40 \\
+    --batch-size 256 \\
     --train-count 8000 \\
     --test-count 200
 """),
@@ -198,8 +200,9 @@ Naively looping a standard CNN often fails. This notebook isolates **four critic
         code("""
 !python scripts/run_act1.py \\
     --mode ablations \\
-    --epochs 50 \\
+    --epochs 40 \\
     --batch-size 128 \\
+    --cache-in-ram \\
     --data-dir ./data \\
     --output-dir ./site/public/data
 """),

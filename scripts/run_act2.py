@@ -42,9 +42,8 @@ def resolve_device(device_arg: str) -> torch.device:
 def get_amp_dtype(device: torch.device, enabled: bool) -> torch.dtype | None:
     if not enabled or device.type != "cuda":
         return None
-    if torch.cuda.is_bf16_supported():
-        return torch.bfloat16
-    return torch.float16
+    major, _ = torch.cuda.get_device_capability(device)
+    return torch.bfloat16 if major >= 8 else torch.float16
 
 
 def train_maze_model(
@@ -62,11 +61,11 @@ def train_maze_model(
     model = model.to(device)
     params = count_params(model)
     flops_13 = estimate_flops(model, input_shape=(1, 3, 13, 13), steps=cfg.train_steps if is_looped else None)
-    print(f"\n=== [{model_id}] params={params:,} | FLOPs(13x13)={flops_13 / 1e6:.2f}M | epochs={epochs} ===")
+    amp_dtype = get_amp_dtype(device, cfg.amp)
+    print(f"\n=== [{model_id}] params={params:,} | FLOPs(13x13)={flops_13 / 1e6:.2f}M | epochs={epochs} | amp={amp_dtype} ===")
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(epochs, 1), eta_min=cfg.lr * 0.05)
-    amp_dtype = get_amp_dtype(device, cfg.amp)
     scaler = torch.amp.GradScaler("cuda", enabled=(amp_dtype == torch.float16))
 
     history: list[dict[str, float]] = []

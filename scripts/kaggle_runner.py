@@ -24,7 +24,7 @@ JOBS = {
             "--data-dir /kaggle/working/data "
             "--output-dir /kaggle/working/out "
             "--ckpt-dir /kaggle/working/ckpt "
-            "--epochs-normal 40 --epochs-looped 60 "
+            "--epochs-normal 20 --epochs-looped 40 "
             "--batch-size 256 --train-count 8000 --test-count 200"
         ),
     },
@@ -36,7 +36,7 @@ JOBS = {
         "split_1": "pyr_resnet_normal,pyr_resnet_looped,vit_deep,vit_looped",
         "command": (
             "python scripts/run_act1.py "
-            "--mode main --epochs 50 --batch-size 128 --cache-in-ram "
+            "--mode main --epochs 40 --batch-size 128 --cache-in-ram "
             "--data-dir /kaggle/working/data "
             "--output-dir /kaggle/working/out "
             "--ckpt-dir /kaggle/working/ckpt"
@@ -50,7 +50,7 @@ JOBS = {
         "split_1": "abl_final_loss_only,abl_step_embed",
         "command": (
             "python scripts/run_act1.py "
-            "--mode ablations --epochs 50 --batch-size 128 --cache-in-ram "
+            "--mode ablations --epochs 40 --batch-size 128 --cache-in-ram "
             "--data-dir /kaggle/working/data "
             "--output-dir /kaggle/working/out "
             "--ckpt-dir /kaggle/working/ckpt"
