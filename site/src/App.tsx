@@ -534,6 +534,29 @@ export default function App() {
 
           <Act2OodScalingChart data={act2} samplesData={act2Samples} />
 
+          {mazeLoop && mazeNorm && mazeVit && (
+            <section className="prose">
+              <Callout title="Empirical Summary for Act 2 (Tesla T4)">
+                Both convolutional models reach <strong>100.0% exact match</strong> on the training
+                grid sizes (<code>9×9</code> and <code>13×13</code>), even though the looped recall
+                CNN stores <strong>133K parameters</strong> versus <strong>2.28M parameters</strong>{' '}
+                for the fixed-depth 20-layer CNN (about 17 times fewer weights). On unseen larger
+                mazes, the fixed-depth CNN falls to <strong>68.5%</strong> on <code>19×19</code>,{' '}
+                <strong>27.0%</strong> on <code>25×25</code>, and <strong>7.0%</strong> on{' '}
+                <code>31×31</code>. Running the looped CNN for more iterations pushes exact-match
+                accuracy up to <strong>92.5%</strong> on <code>19×19</code> (<code>T = 40</code>),{' '}
+                <strong>66.5%</strong> on <code>25×25</code> (<code>T = 80</code>), and{' '}
+                <strong>31.0%</strong> on <code>31×31</code> (<code>T = 100</code>). Notice two
+                useful caveats visible in Figure 6: first, accuracy can soften slightly after
+                passing the peak iteration count (for example, <code>19×19</code> moves from 92.5%
+                at <code>T = 40</code> to 89.0% at <code>T = 100</code>); second, the compact looped
+                ViT (52K parameters) reaches 30.5% on <code>9×9</code>, 2.0% on <code>13×13</code>,
+                and 0.0% on larger grids, showing how strongly local convolutional bias matters when
+                learning a grid-traversal algorithm.
+              </Callout>
+            </section>
+          )}
+
           {/* Section 7: Live ONNX Playground */}
           <section className="prose">
             <h2 id="sec-playground">Try It Yourself: Live In-Browser Maze Solver</h2>
