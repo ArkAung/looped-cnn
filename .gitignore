@@ -8,10 +8,10 @@ dist/
 build/
 
 # Data & Checkpoints
-data/
-checkpoints/
-artifacts/
-tmp_kaggle/
+/data/
+/checkpoints/
+/artifacts/
+/tmp_kaggle/
 *.pt
 *.pth
 *.npz
