@@ -61,14 +61,38 @@ def main() -> None:
         print(f"  cnn filters: {len(ai.get('filters', {}).get('cnnLoopDw5x5', []))} loop 5x5, {len(ai.get('filters', {}).get('cnnStemRgb', []))} stem 3x3")
         print(f"  vit filters: {len(ai.get('filters', {}).get('vitPatchRgb', []))} patch 8x8")
         for mid, sw in ai.get("loopingMore", {}).items():
-            tr18 = sw["transitions_1_to_8"]
-            tr824 = sw["transitions_8_to_24"]
+            tr18 = sw.get("transitions_1_to_8", {})
+            tr824 = sw.get("transitions_8_to_24", {})
+            extra = ""
+            if sw.get("stateNorm"):
+                extra = (
+                    f" | ||h||:{sw['stateNorm'][0]}->{sw['stateNorm'][7]}->{sw['stateNorm'][-1]}"
+                    f" | ||dh||:{sw['absDelta'][0]}->{sw['absDelta'][7]}->{sw['absDelta'][-1]}"
+                )
+            if sw.get("effectiveX0Share"):
+                extra += f" | x0%:{sw['effectiveX0Share'][0]*100:.1f}->{sw['effectiveX0Share'][7]*100:.1f}->{sw['effectiveX0Share'][-1]*100:.1f}"
             print(
                 f"  [{mid:20s}] t=1:{sw['accuracy'][0]*100:.1f}% -> t=8:{sw['accuracy'][7]*100:.1f}% -> "
                 f"t={sw['steps'][-1]}:{sw['accuracy'][-1]*100:.1f}% | "
-                f"1->8 (+{tr18['wrongToRight']}/-{tr18['rightToWrong']}) | "
-                f"8->{sw['steps'][-1]} (+{tr824['wrongToRight']}/-{tr824['rightToWrong']})"
+                f"1->8 (+{tr18.get('wrongToRight',0)}/-{tr18.get('rightToWrong',0)}) | "
+                f"8->{sw['steps'][-1]} (+{tr824.get('wrongToRight',0)}/-{tr824.get('rightToWrong',0)}){extra}"
             )
+        if ai.get("onnxParity"):
+            print(f"  Act 1 ONNX parity: {ai['onnxParity']} | sizesKB={ai.get('onnxSizesKB')}")
+
+    cmp_p = d / "act1_compare.json"
+    if cmp_p.exists():
+        cm = json.loads(cmp_p.read_text())
+        print(f"\n=== Act 1 Compare ({cm['status']}, {cm['hardware']}, {cm['epochs']} ep) ===")
+        dl = cm["deepLayers"]
+        print(f"  [iso_cnn_deep] params={dl['params']:,} best={dl['bestValAcc']*100:.2f}% | layers={list(dl['filtersByLayer'].keys())}")
+        print(f"    per-layer acc: {[round(v*100,1) for v in dl['layerAccuracies']]}")
+        st = cm["stabilizedSweep"]
+        print(
+            f"  [iso_cnn_looped_stabilized] params={st['params']:,} best={st['bestValAcc']*100:.2f}% | "
+            f"t=1:{st['accuracy'][0]*100:.1f}% -> t=8:{st['accuracy'][7]*100:.1f}% -> t={st['steps'][-1]}:{st['accuracy'][-1]*100:.1f}% | "
+            f"x0%:{st['effectiveX0Share'][0]*100:.1f}->{st['effectiveX0Share'][7]*100:.1f}->{st['effectiveX0Share'][-1]*100:.1f}"
+        )
 
     onnx_dir = d / "onnx"
     if onnx_dir.exists():

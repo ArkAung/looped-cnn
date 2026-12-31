@@ -11,12 +11,27 @@
     "maxDiffLooped": 3.784894943237305e-05,
     "maxDiffNormal": 1.3977289199829102e-05
   },
-  "updatedAt": "2026-12-31T06:32:43.737361+00:00",
+  "updatedAt": "2026-12-31T07:15:41.773874+00:00",
   "act1Status": "gpu_trained",
   "act1Hardware": "Tesla T4",
   "act1Epochs": 40,
   "act1AblationsStatus": "gpu_trained",
   "act1AblationsHardware": "Tesla T4",
   "act1InternalsStatus": "gpu_trained",
-  "act1InternalsHardware": "Tesla T4"
+  "act1InternalsHardware": "Tesla T4",
+  "act1InternalsVersion": 2,
+  "act1OnnxSizesKB": {
+    "cnn_stem": 1964.7,
+    "cnn_step": 1181.0,
+    "cnn_head": 10.7,
+    "vit_stem": 337.9,
+    "vit_step": 1746.1,
+    "vit_head": 10.9
+  },
+  "act1OnnxParity": {
+    "maxDiffCnn": 5.960464477539062e-07,
+    "maxDiffVit": 1.430511474609375e-06
+  },
+  "act1CompareStatus": "gpu_trained",
+  "act1CompareHardware": "Tesla T4"
 }

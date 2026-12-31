@@ -177,8 +177,32 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                 .replace('pyr_resnet_looped', 'ResNet Loop')
                 .replace('vit_deep', 'Deep ViT 8×')
                 .replace('vit_looped', 'Loop ViT');
+
+              const offsets: Record<string, [number, number, 'start' | 'end']> =
+                axis === 'params'
+                  ? {
+                      iso_cnn_shallow: [8, 16, 'start'],
+                      iso_cnn_looped_1x8: [10, 4, 'start'],
+                      iso_cnn_looped_2x4: [0, -10, 'start'],
+                      iso_cnn_deep: [8, 3, 'start'],
+                      pyr_resnet_looped: [8, 4, 'start'],
+                      pyr_resnet_normal: [-8, -8, 'end'],
+                      vit_looped: [8, 4, 'start'],
+                      vit_deep: [8, 4, 'start'],
+                    }
+                  : {
+                      iso_cnn_shallow: [8, 4, 'start'],
+                      iso_cnn_looped_1x8: [-8, 14, 'end'],
+                      iso_cnn_looped_2x4: [8, -10, 'start'],
+                      iso_cnn_deep: [8, -6, 'start'],
+                      pyr_resnet_looped: [8, 4, 'start'],
+                      pyr_resnet_normal: [8, 13, 'start'],
+                      vit_looped: [8, 4, 'start'],
+                      vit_deep: [8, -8, 'start'],
+                    };
+              const [dx, dy, anchor] = offsets[m.id] ?? [xVal > xMax * 0.78 ? -8 : 8, 3.5, xVal > xMax * 0.78 ? 'end' : 'start'];
               return (
-                <g key={m.id} style={{ transition: 'transform 0.35s ease' }}>
+                <g key={m.id}>
                   <circle
                     cx={sx(xVal)}
                     cy={sy(yVal)}
@@ -188,12 +212,16 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                     strokeWidth={1.6}
                   />
                   <text
-                    x={sx(xVal) + (xVal > xMax * 0.8 ? -8 : 8)}
-                    y={sy(yVal) + (m.id === 'iso_cnn_looped_2x4' ? -8 : m.id === 'iso_cnn_looped_1x8' ? 13 : 3.5)}
-                    textAnchor={xVal > xMax * 0.8 ? 'end' : 'start'}
+                    x={sx(xVal) + dx}
+                    y={sy(yVal) + dy}
+                    textAnchor={anchor}
                     fontSize={9.6}
                     fontWeight={m.kind === 'looped' ? 600 : 500}
                     fill={PALETTE.ink}
+                    stroke="#fdfcf9"
+                    strokeWidth={3.2}
+                    strokeLinejoin="round"
+                    style={{ paintOrder: 'stroke' }}
                   >
                     {short}
                   </text>

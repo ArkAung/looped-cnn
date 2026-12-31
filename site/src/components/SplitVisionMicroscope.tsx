@@ -512,39 +512,46 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             <div style={{ fontSize: 11.8, fontWeight: 600, marginBottom: 6 }}>
               Mean Attention Distance Across Loops (t = 1..16)
             </div>
-            {headStats && headStats.length > 0 ? (
-              <svg viewBox="0 0 320 210" style={{ width: '100%', height: 'auto', display: 'block' }}>
-                {[0, 0.5, 1].map((u) => {
-                  const y = 20 + (1 - u) * 155;
-                  const val = 3 + u * 6;
-                  return (
-                    <g key={u}>
-                      <line x1={38} y1={y} x2={308} y2={y} stroke="#e5e0d4" />
-                      <text x={33} y={y + 3} textAnchor="end" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
-                        {val.toFixed(0)}
-                      </text>
-                    </g>
-                  );
-                })}
-                {[1, 4, 8, 12, 16].map((t) => (
-                  <text key={t} x={38 + ((t - 1) / 15) * 270} y={191} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
-                    {t}
-                  </text>
-                ))}
-                <text x={173} y={206} textAnchor="middle" fontSize={10} fill={PALETTE.inkSecondary}>Loop step (t)</text>
-                {headStats.map((hs, idx) => {
-                  const colors = [PALETTE.vit, '#6d6e76', PALETTE.cnn, '#968f80', PALETTE.ochre, PALETTE.recall];
-                  const d = hs.meanDist
-                    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(38 + (i / 15) * 270).toFixed(1)} ${(20 + (1 - Math.min(1, Math.max(0, (v - 3) / 6))) * 155).toFixed(1)}`)
-                    .join(' ');
-                  const isHighlight = idx === 0 || idx === 5;
-                  return (
-                    <path key={idx} d={d} fill="none" stroke={colors[idx % colors.length]} strokeWidth={isHighlight ? 2.3 : 1.3} opacity={isHighlight ? 1 : 0.65} />
-                  );
-                })}
-                <line x1={38 + ((step - 1) / 15) * 270} y1={20} x2={38 + ((step - 1) / 15) * 270} y2={175} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1} />
-              </svg>
-            ) : (
+            {headStats && headStats.length > 0 ? (() => {
+              const allD = headStats.flatMap((hs) => hs.meanDist);
+              const dMin = Math.floor((Math.min(...allD) - 0.25) * 2) / 2;
+              const dMax = Math.ceil((Math.max(...allD) + 0.25) * 2) / 2;
+              const span = Math.max(dMax - dMin, 0.5);
+              const py = (v: number) => 20 + (1 - (v - dMin) / span) * 155;
+              const colors = [PALETTE.vit, '#6d6e76', PALETTE.cnn, '#968f80', PALETTE.ochre, PALETTE.recall];
+              return (
+                <svg viewBox="0 0 320 210" style={{ width: '100%', height: 'auto', display: 'block' }}>
+                  {[0, 0.5, 1].map((u) => {
+                    const val = dMin + u * span;
+                    const y = py(val);
+                    return (
+                      <g key={u}>
+                        <line x1={38} y1={y} x2={308} y2={y} stroke="#e5e0d4" />
+                        <text x={33} y={y + 3} textAnchor="end" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                          {val.toFixed(1)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  {[1, 4, 8, 12, 16].map((t) => (
+                    <text key={t} x={38 + ((t - 1) / 15) * 270} y={191} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                      {t}
+                    </text>
+                  ))}
+                  <text x={173} y={206} textAnchor="middle" fontSize={10} fill={PALETTE.inkSecondary}>Loop step (t)</text>
+                  {headStats.map((hs, idx) => {
+                    const d = hs.meanDist
+                      .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(38 + (i / 15) * 270).toFixed(1)} ${py(v).toFixed(1)}`)
+                      .join(' ');
+                    const isHighlight = idx === 0 || idx === 1 || idx === 2 || idx === 5;
+                    return (
+                      <path key={idx} d={d} fill="none" stroke={colors[idx % colors.length]} strokeWidth={isHighlight ? 2.2 : 1.3} opacity={isHighlight ? 1 : 0.65} />
+                    );
+                  })}
+                  <line x1={38 + ((step - 1) / 15) * 270} y1={20} x2={38 + ((step - 1) / 15) * 270} y2={175} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1} />
+                </svg>
+              );
+            })() : (
               <div style={{ fontSize: 11.8, color: PALETTE.inkMuted }}>
                 Per-head distance trajectories will populate once the v2 Tesla T4 internals run finishes.
               </div>

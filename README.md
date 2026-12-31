@@ -1,15 +1,15 @@
 # Depth Through Time: Inside Looped Vision Models
 
-An open, reproducible educational project exploring looped architectures in computer vision. This repository opens up the internals of weight-shared Vision Transformers and Convolutional Networks on natural photographs (Imagenette at 128×128) and includes a compact closing experiment on algorithmic 2D maze solving with test-time compute scaling.
+An open, reproducible interactive field guide opening up the learned weights, evolving activations, attention arcs, and failure modes of weight-shared Vision Transformers and Convolutional Networks on natural photographs (Imagenette at 128×128), plus a compact closing case study on algorithmic 2D maze solving.
 
-- **Interactive Explainer (GitHub Pages):** https://arkaung.github.io/looped-cnn/
+- **Interactive Field Guide (GitHub Pages):** https://arkaung.github.io/looped-cnn/
 - **Act 1 Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/01_act1_imagenette.ipynb)
 - **Ablations Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/03_ablations_and_dynamics.ipynb)
 - **Act 2 Mazes Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/02_act2_maze_reasoning.ipynb)
 
 ## Summary of Tesla T4 GPU Results
 
-All reported numbers were trained on NVIDIA Tesla T4 GPUs with native `float16` mixed precision and evaluated directly from the exported artifacts in `site/public/data/`.
+All experiments were trained on NVIDIA Tesla T4 GPUs with native `float16` mixed precision. Every chart, live WebAssembly intervention, and metric on the site reads directly from the exported artifacts in `site/public/data/`.
 
 ### Imagenette Benchmarks (128×128, 40 epochs)
 
@@ -24,14 +24,19 @@ All reported numbers were trained on NVIDIA Tesla T4 GPUs with native `float16` 
 | `vit_deep` | Isotropic ViT | 3.01M | 1.93G | 79.5% |
 | `vit_looped` | Isotropic ViT | 0.48M | 2.23G | 77.4% |
 
-### Looping From t = 1 to 24 (Full Validation Sweep, T_train = 8)
+Note on stem budgets: `iso_cnn_looped_1x8` places 62.3% of its parameters inside its 3-layer strided stem, whereas `vit_looped` places 7.6% inside its 8×8 patch embedding. On `iso_cnn_deep`, full-validation per-layer accuracy climbs steadily from 37.1% at layer 1 to 84.4% at layer 8 (`[37.1, 43.6, 50.2, 57.4, 63.1, 71.7, 76.6, 84.4]`), while the looped CNN already starts at 77.8% on iteration 1.
 
-| Model | t = 1 | t = 8 | t = 24 | Flips (1 -> 8) | Flips (8 -> 24) |
-|---|---:|---:|---:|---:|---:|
-| `iso_cnn_looped_1x8` | 77.8% | 84.1% | 71.9% | +390 / -144 | +79 / -556 |
-| `vit_looped` | 63.3% | 77.4% | 62.0% | +717 / -162 | +147 / -750 |
+### The Fixed-Point Illusion and Stabilized Recall Fix (t = 1 to 24, T_train = 8)
 
-Both trained blocks balance recycled state and fresh input recall in their input-injection layer: the looped ConvNeXt CNN places 48.6% of its projection weight norm on fresh stem features `x_0`, and the looped ViT places 44.6% on fresh patch embeddings.
+Standard looped blocks concatenate unnormalized `[h, x_0]` inside input injection. Across iterations, `‖h_t‖_2` grows linearly while `‖Δh_t‖_2` stays nearly constant. That makes the relative residual `‖Δh_t‖ / ‖h_t‖` fall like `1/t` (resembling fixed-point convergence) while drowning out fresh `x_0` image recall. Adding pre-normalized recall (`[LN(h), LN(x_0)]`) and Bansal-style detached random warm-up keeps `x_0` balanced and cuts extrapolation drop by 6.7×:
+
+| Model | t = 1 | t = 8 | t = 24 | Drop (8 → 24) | `‖h‖` (1 → 8 → 24) | Effective `x_0` Share |
+|---|---:|---:|---:|---:|---|---|
+| `iso_cnn_looped_1x8` | 77.8% | 84.1% | 72.0% | -12.1 pts | 65.1 → 194.7 → 548.9 | 51.6% → 25.0% → 10.6% |
+| `iso_cnn_looped_stabilized` | 76.1% | 82.5% | 80.7% | **-1.8 pts** | stabilized | **56.1% → 46.7% → 46.3%** |
+| `vit_looped` | 63.6% | 77.4% | 60.8% | -16.6 pts | 247.5 → 480.6 → 1067.9 | 47.0% → 36.2% → 22.9% |
+
+Flips between `t = 1` and `t = 8`: `iso_cnn_looped_1x8` fixed 390 early mistakes and broke 143; `vit_looped` fixed 699 early mistakes and broke 156.
 
 ### Ablation Suite (Isotropic ConvNeXt CNN, 40 epochs)
 
@@ -51,13 +56,17 @@ Both trained blocks balance recycled state and fresh input recall in their input
 | `maze_cnn_looped` (peak T) | 133K | 100.0% | 92.5% (T=40) | 66.5% (T=80) | 31.0% (T=100) |
 | `maze_vit_looped` (peak T) | 52K | 2.0% | 0.0% | 0.0% | 0.0% |
 
+### Live In-Browser Split ONNX Weights
+
+Both natural-image models (`cnn_stem/step/head.onnx`, `vit_stem/step/head.onnx`, total ~5.2 MB) and maze models export as separate stem, step, and head graphs for live client-side `onnxruntime-web` interventions (occlusion painting, `x_0` recall cut, LayerScale scaling, and mid-loop latent corruption). Verified parity vs. PyTorch: CNN `5.96e-7`, ViT `1.43e-6`, Maze looped `3.78e-5`.
+
 ## Project Structure
 
-- `looped_vision/`: Core PyTorch package (`models/`, `data/`, `training/`, `export/`).
+- `looped_vision/`: Core PyTorch package (`models/`, `data/`, `training/`, `export/` including `act1_onnx.py`).
 - `notebooks/`: Reproducible Colab Pro notebooks (`T4`, `L4`, or `A100`).
-- `scripts/`: Experiment CLI runners (`run_act1.py`, `run_act1_internals.py`, `run_act2.py`), telemetry verifier (`verify_site_data.py`), and Kaggle 2-GPU runner (`kaggle_runner.py`).
-- `site/`: Interactive explainer built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web`.
-- `tests/`: Pytest suite covering forward shapes, FLOPs and parameter counting, maze solvability, progressive loss, and ONNX parity.
+- `scripts/`: CLI runners (`run_act1.py`, `run_act1_internals.py`, `run_act1_compare.py`, `run_act2.py`), telemetry verifier (`verify_site_data.py`), and Kaggle 2-GPU launcher (`kaggle_runner.py`).
+- `site/`: Self-hosted-font interactive monograph built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web`.
+- `tests/`: Pytest suite covering shapes, FLOPs, mazes, progressive loss, and ONNX parity (`11/11` passing).
 
 ## Quick Start (Local)
 
@@ -68,22 +77,19 @@ pytest -v
 # Fast CPU smoke runs
 python scripts/run_act1.py --smoke --cache-in-ram --mode all
 python scripts/run_act1_internals.py --smoke --cache-in-ram
+python scripts/run_act1_compare.py --smoke --cache-in-ram
 python scripts/run_act2.py --smoke
 
-# Preview interactive explainer
+# Preview interactive guide
 cd site && npm install && npm run dev
 ```
 
 ## Full GPU Training (Colab Pro or Kaggle)
 
 ```bash
-# Act 1: Imagenette benchmarks and ablations
 python scripts/run_act1.py --mode main --epochs 40 --batch-size 128 --cache-in-ram
 python scripts/run_act1.py --mode ablations --epochs 40 --batch-size 128 --cache-in-ram
-
-# Act 1 Internals: learned filters, feature channels, ViT attention, and t=1..24 sweep
 python scripts/run_act1_internals.py --epochs 40 --batch-size 128 --cache-in-ram
-
-# Act 2: 2D Mazes (OOD scaling + split ONNX export)
+python scripts/run_act1_compare.py --epochs 40 --batch-size 128 --cache-in-ram
 python scripts/run_act2.py --epochs-normal 20 --epochs-looped 40 --batch-size 256 --train-count 8000 --test-count 200
 ```

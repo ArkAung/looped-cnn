@@ -126,7 +126,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               className={`chip-btn ${showStabilized ? 'recall-active' : ''}`}
               onClick={() => setShowStabilized((v) => !v)}
             >
-              {showStabilized ? 'Hiding Stabilized Fix' : 'Overlay Stabilized Fix'}
+              {showStabilized ? 'Showing Stabilized Fix' : 'Overlay Stabilized Fix'}
             </button>
           )}
         </div>
