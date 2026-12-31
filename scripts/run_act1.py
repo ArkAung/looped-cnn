@@ -93,7 +93,10 @@ def train_one_model(
         running_total = 0
 
         for x, y in train_loader:
-            x = x.to(device, non_blocking=True)
+            from looped_vision.data.imagenette import prepare_imagenette_batch
+            x = prepare_imagenette_batch(
+                x.to(device, non_blocking=True), training=True, image_size=cfg.image_size
+            )
             y = y.to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
 

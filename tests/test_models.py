@@ -86,3 +86,16 @@ def test_linear_cka_properties():
     b = rng.standard_normal((40, 16))
     val = linear_cka(a, b)
     assert 0.0 <= val <= 1.0
+
+
+def test_prepare_imagenette_batch_uint8_and_float():
+    from looped_vision.data.imagenette import prepare_imagenette_batch
+
+    raw = torch.randint(0, 256, (4, 3, 144, 144), dtype=torch.uint8)
+    out_tr = prepare_imagenette_batch(raw, training=True, image_size=128)
+    out_va = prepare_imagenette_batch(raw, training=False, image_size=128)
+    assert out_tr.dtype == torch.float32 and out_tr.shape == (4, 3, 128, 128)
+    assert out_va.dtype == torch.float32 and out_va.shape == (4, 3, 128, 128)
+    assert torch.isfinite(out_tr).all() and torch.isfinite(out_va).all()
+    # Floating-point inputs pass through unchanged
+    assert prepare_imagenette_batch(out_va) is out_va

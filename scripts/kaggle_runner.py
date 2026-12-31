@@ -107,10 +107,11 @@ kind = {kind!r}
 base_cmd = {cmd!r}
 
 if kind in ("act1_main", "act1_ablations") and n_gpu >= 2:
-    # Pre-download Imagenette once before launching 2 parallel GPU workers
+    # Pre-download and build shared uint8 tensor cache once so both GPU workers load in <1s
     sys.path.insert(0, str(repo))
-    from looped_vision.data.imagenette import download_imagenette
-    download_imagenette("/kaggle/working/data")
+    from looped_vision.data.imagenette import build_imagenette_loaders
+    build_imagenette_loaders("/kaggle/working/data", image_size=128, batch_size=128, cache_in_ram=True)
+    print(f"Shared tensor cache ready at {{time.time() - t0:.1f}}s")
 
     o0 = work / "out_g0"
     o1 = work / "out_g1"
@@ -171,7 +172,7 @@ print(f"TOTAL_ELAPSED_S={{time.time() - t0:.1f}}")
 """
 
 
-def cmd_push(job_name: str, timeout: int = 3600) -> None:
+def cmd_push(job_name: str, timeout: int = 7200) -> None:
     job = JOBS[job_name]
     stage = Path("tmp_kaggle") / job_name
     stage.mkdir(parents=True, exist_ok=True)
@@ -226,7 +227,7 @@ def main() -> None:
     sub = parser.add_subparsers(dest="action", required=True)
     p_push = sub.add_parser("push")
     p_push.add_argument("job", choices=list(JOBS.keys()))
-    p_push.add_argument("--timeout", type=int, default=3600)
+    p_push.add_argument("--timeout", type=int, default=7200)
     p_stat = sub.add_parser("status")
     p_stat.add_argument("job", choices=list(JOBS.keys()))
     p_dl = sub.add_parser("download")

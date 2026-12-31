@@ -27,15 +27,18 @@ def evaluate_act1_epoch(
     model: nn.Module,
     val_loader: DataLoader,
     device: torch.device,
+    image_size: int = 128,
 ) -> tuple[float, float]:
     """Return (val_loss, val_acc) at the model's default step count."""
+    from looped_vision.data.imagenette import prepare_imagenette_batch
+
     model.eval()
     total_loss = 0.0
     total_correct = 0
     total_items = 0
 
     for x, y in val_loader:
-        x = x.to(device, non_blocking=True)
+        x = prepare_imagenette_batch(x.to(device, non_blocking=True), training=False, image_size=image_size)
         y = y.to(device, non_blocking=True)
         logits = model(x)
         loss = F.cross_entropy(logits, y)
@@ -54,8 +57,11 @@ def extract_act1_dynamics(
     device: torch.device,
     eval_steps: list[int],
     max_batches: int = 8,
+    image_size: int = 128,
 ) -> dict[str, Any]:
     """Extract per-step accuracy, fixed-point residuals, cosine-to-final, activation stats, and CKA."""
+    from looped_vision.data.imagenette import prepare_imagenette_batch
+
     model.eval()
     max_t = max(eval_steps)
     is_looped = getattr(model, "mode", "deep") == "looped"
@@ -72,7 +78,7 @@ def extract_act1_dynamics(
     for b_idx, (x, y) in enumerate(val_loader):
         if b_idx >= max_batches:
             break
-        x = x.to(device, non_blocking=True)
+        x = prepare_imagenette_batch(x.to(device, non_blocking=True), training=False, image_size=image_size)
         y = y.to(device, non_blocking=True)
         _, traj = model(x, steps=run_steps, return_trajectory=True)
 
