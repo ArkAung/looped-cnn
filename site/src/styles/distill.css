@@ -96,6 +96,8 @@ code {
 
 /* ---------- Archival Monograph Masthead ---------- */
 .article-header {
+  position: relative;
+  z-index: 2;
   border-bottom: 1.5px solid var(--ink);
   background:
     radial-gradient(circle at 86% 24%, rgba(29, 78, 137, 0.055), transparent 44%),
@@ -277,16 +279,17 @@ code {
   display: none;
 }
 
-@media (min-width: 1320px) {
+@media (min-width: 1560px) {
   .toc-sidebar {
     display: block;
     position: fixed;
     top: 84px;
-    left: max(20px, calc((100vw - 1420px) / 2 + 12px));
+    left: max(20px, calc((100vw - 1080px) / 2 - 232px));
     width: 204px;
     font-family: var(--font-sans);
     font-size: 11.8px;
     line-height: 1.42;
+    z-index: 1;
   }
 }
 
