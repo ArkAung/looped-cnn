@@ -3,30 +3,33 @@ import { ExternalLink, Github } from 'lucide-react';
 import {
   Act1AblationsData,
   Act1BenchmarksData,
-  Act1SamplesData,
+  Act1InternalsData,
   Act2MazesData,
   Act2SamplesData,
   MetaData,
 } from './types/data';
 import { Callout, DeepDive, Sidenote } from './components/Layout';
 import { Tex } from './components/Math';
+import { HeroLoopCanvas } from './components/HeroLoopCanvas';
 import { InteractiveUnroller } from './components/InteractiveUnroller';
+import { LoopAnatomyAndFilters } from './components/LoopAnatomyAndFilters';
+import { InternalsMicroscope } from './components/InternalsMicroscope';
+import { LoopingMoreExplorer } from './components/LoopingMoreExplorer';
 import { Act1ParetoExplorer } from './components/Act1ParetoExplorer';
-import { Act1StepScrubber } from './components/Act1StepScrubber';
 import { AblationLab } from './components/AblationLab';
 import { FixedPointDynamics } from './components/FixedPointDynamics';
 import { Act2OodScalingChart } from './components/Act2OodScalingChart';
 import { LiveMazePlayground } from './components/LiveMazePlayground';
 
 const TOC_ITEMS = [
-  { id: 'sec-intro', label: 'Why Loop Vision?' },
-  { id: 'sec-arch', label: 'Architecture and Shapes' },
-  { id: 'sec-act1', label: 'Act 1: Natural Vision' },
-  { id: 'sec-ablations', label: 'What Breaks Loops' },
-  { id: 'sec-dynamics', label: 'Fixed-Point Dynamics' },
-  { id: 'sec-act2', label: 'Act 2: Maze Reasoning' },
-  { id: 'sec-playground', label: 'Live ONNX Playground' },
-  { id: 'sec-takeaways', label: 'Key Takeaways' },
+  { id: 'sec-intro', label: '01 · Why Loop Vision?' },
+  { id: 'sec-anatomy', label: '02 · Anatomy & Filters' },
+  { id: 'sec-microscope', label: '03 · Activation Microscope' },
+  { id: 'sec-looping-more', label: '04 · Looping More (t=1..24)' },
+  { id: 'sec-families', label: '05 · Vision Family Benchmarks' },
+  { id: 'sec-ablations', label: '06 · Ablations & Dynamics' },
+  { id: 'sec-mazes', label: '07 · Case Study: 2D Mazes' },
+  { id: 'sec-takeaways', label: '08 · Practical Takeaways' },
 ];
 
 const REPO_URL = 'https://github.com/ArkAung/looped-cnn';
@@ -35,7 +38,7 @@ const COLAB_BASE = 'https://colab.research.google.com/github/ArkAung/looped-cnn/
 export default function App() {
   const [meta, setMeta] = useState<MetaData | null>(null);
   const [act1, setAct1] = useState<Act1BenchmarksData | null>(null);
-  const [act1Samples, setAct1Samples] = useState<Act1SamplesData | null>(null);
+  const [internals, setInternals] = useState<Act1InternalsData | null>(null);
   const [ablations, setAblations] = useState<Act1AblationsData | null>(null);
   const [act2, setAct2] = useState<Act2MazesData | null>(null);
   const [act2Samples, setAct2Samples] = useState<Act2SamplesData | null>(null);
@@ -48,12 +51,12 @@ export default function App() {
         const res = await fetch(`${base}${name}`, { cache: 'no-cache' });
         if (res.ok) setter(await res.json());
       } catch {
-        // Leave section empty if an artifact has not been generated yet.
+        // Leave section in loading state if artifact is not committed yet.
       }
     };
     loadJson<MetaData>('meta.json', setMeta);
     loadJson<Act1BenchmarksData>('act1_benchmarks.json', setAct1);
-    loadJson<Act1SamplesData>('act1_samples.json', setAct1Samples);
+    loadJson<Act1InternalsData>('act1_internals.json', setInternals);
     loadJson<Act1AblationsData>('act1_ablations.json', setAblations);
     loadJson<Act2MazesData>('act2_mazes.json', setAct2);
     loadJson<Act2SamplesData>('act2_samples.json', setAct2Samples);
@@ -76,10 +79,17 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const isSmoke =
+  const allGpu =
+    meta?.act1Status === 'gpu_trained' &&
+    meta?.act1AblationsStatus === 'gpu_trained' &&
+    meta?.act1InternalsStatus === 'gpu_trained' &&
+    meta?.act2Status === 'gpu_trained';
+
+  const anySmoke =
     meta?.act1Status === 'smoke' ||
-    meta?.act2Status === 'smoke' ||
-    meta?.act1AblationsStatus === 'smoke';
+    meta?.act1AblationsStatus === 'smoke' ||
+    meta?.act1InternalsStatus === 'smoke' ||
+    meta?.act2Status === 'smoke';
 
   const findAct1 = (id: string) => act1?.models.find((m) => m.id === id);
   const mShallow = findAct1('iso_cnn_shallow');
@@ -90,37 +100,51 @@ export default function App() {
   const mVitDeep = findAct1('vit_deep');
   const mVitLoop = findAct1('vit_looped');
 
+  const findAbl = (id: string) => ablations?.ablations.find((a) => a.id === id);
+  const ablBase = findAbl('abl_baseline_ln_inj_prog');
+  const ablBn = findAbl('abl_batchnorm_trap');
+  const ablNoInj = findAbl('abl_no_input_injection');
+  const ablFinal = findAbl('abl_final_loss_only');
+  const ablStep = findAbl('abl_step_embed');
+
   const mazeNorm = act2?.models.find((m) => m.id === 'maze_cnn_normal');
   const mazeLoop = act2?.models.find((m) => m.id === 'maze_cnn_looped');
   const mazeVit = act2?.models.find((m) => m.id === 'maze_vit_looped');
 
   return (
     <div>
-      {isSmoke && (
+      {!allGpu && meta && (
         <div className="smoke-banner">
-          <strong>Live Preview Mode:</strong> This page is currently displaying short CPU
-          smoke-test outputs while full NVIDIA GPU training runs finish. All charts and weights will
-          update once the GPU artifacts are committed to <code>main</code>.
+          <strong>Training Status:</strong>{' '}
+          {anySmoke
+            ? 'Some figures currently display short CPU smoke-test outputs while full Tesla T4 GPU runs finish and commit to main.'
+            : 'Full Tesla T4 GPU artifacts are actively finishing for the remaining Act 1 internals and benchmark sections.'}
         </div>
       )}
 
-      {/* Editorial Header */}
+      {/* Archival Monograph Masthead */}
       <header className="article-header">
         <div className="header-inner">
-          <div className="eyebrow">Interactive Research Explainer · Looped Vision</div>
-          <h1 className="article-title">
-            Depth Through Time: What Happens When You Loop a Vision Model?
-          </h1>
-          <p className="article-subtitle">
-            Recent research on looped architectures focuses mostly on language models. Here we test
-            the same idea on <strong>convolutional networks and vision transformers</strong>,
-            comparing standard and weight-shared models on natural photographs (Imagenette) and
-            larger-than-training 2D mazes, with live model inference right in the browser.
-          </p>
+          <div className="masthead-grid">
+            <div>
+              <div className="eyebrow">Visual Field Guide · Looped Architectures</div>
+              <h1 className="article-title">
+                Depth Through Time: Inside Looped Vision Models
+              </h1>
+              <p className="article-subtitle">
+                Recent interest in looped Transformers has centered on language models. This
+                interactive guide opens up the internals of <strong>looped Vision Transformers</strong>{' '}
+                and <strong>looped Convolutional Networks</strong>: what their learned filters look
+                like, how individual feature channels and attention maps change on every pass, and
+                what actually happens when you keep looping past training depth.
+              </p>
+            </div>
+            <HeroLoopCanvas />
+          </div>
 
           <div className="byline-bar">
             <div>
-              <div className="byline-label">Experiments and Code</div>
+              <div className="byline-label">Code &amp; Telemetry</div>
               <div className="byline-value">
                 <a href={REPO_URL} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <Github size={13} /> ArkAung/looped-cnn
@@ -128,33 +152,31 @@ export default function App() {
               </div>
             </div>
             <div>
-              <div className="byline-label">Datasets</div>
-              <div className="byline-value">Imagenette (128×128) &amp; 2D Mazes (9×9 to 31×31)</div>
+              <div className="byline-label">Primary Dataset</div>
+              <div className="byline-value">Imagenette (128×128, 10 classes)</div>
             </div>
             <div>
-              <div className="byline-label">Reproduce on Colab</div>
+              <div className="byline-label">Colab Pro Notebooks</div>
               <div className="colab-pills">
                 <a className="pill-link" href={`${COLAB_BASE}/01_act1_imagenette.ipynb`} target="_blank" rel="noreferrer">
                   Act 1 <ExternalLink size={10} />
                 </a>
-                <a className="pill-link" href={`${COLAB_BASE}/02_act2_maze_reasoning.ipynb`} target="_blank" rel="noreferrer">
-                  Act 2 <ExternalLink size={10} />
-                </a>
                 <a className="pill-link" href={`${COLAB_BASE}/03_ablations_and_dynamics.ipynb`} target="_blank" rel="noreferrer">
                   Ablations <ExternalLink size={10} />
+                </a>
+                <a className="pill-link" href={`${COLAB_BASE}/02_act2_maze_reasoning.ipynb`} target="_blank" rel="noreferrer">
+                  Mazes <ExternalLink size={10} />
                 </a>
               </div>
             </div>
             <div>
-              <div className="byline-label">Data Status</div>
+              <div className="byline-label">Experiment Status</div>
               <div className="byline-value">
-                {meta?.act1Status === 'gpu_trained' &&
-                meta?.act2Status === 'gpu_trained' &&
-                meta?.act1AblationsStatus === 'gpu_trained'
-                  ? `GPU-Trained (${meta.act1Hardware ?? 'CUDA'})`
-                  : isSmoke
-                    ? 'Smoke Preview'
-                    : 'Loading…'}
+                {allGpu
+                  ? `All GPU-Trained (${meta?.act1Hardware ?? 'Tesla T4'})`
+                  : meta?.act1AblationsStatus === 'gpu_trained' && meta?.act2Status === 'gpu_trained'
+                    ? 'Ablations & Act 2 on T4; Act 1 finalizing'
+                    : 'Loading telemetry...'}
               </div>
             </div>
           </div>
@@ -179,130 +201,194 @@ export default function App() {
         </nav>
 
         <main className="article-body">
-          {/* Section 1: Introduction */}
+          {/* 01 · Introduction */}
           <section className="prose">
             <h2 id="sec-intro" className="first-section">
+              <span className="section-index">Section 01</span>
+              <br />
               Why Loop a Vision Model?
             </h2>
             <p className="sidenote-anchor">
               A standard deep neural network builds expressive representations by stacking{' '}
-              <Tex tex="L" /> separate layers, each with its own learned weights. A{' '}
-              <em>looped architecture</em> takes a different approach: it learns a single reusable
-              block <Tex tex="f_\theta" /> and feeds the block&apos;s output back into itself{' '}
-              <Tex tex="T" /> times in a row. Models such as the Universal Transformer, Huginn, and
-              Ouro popularized this idea for language modeling, because reusing one block lets a
-              model spend more computation on harder inputs without storing extra parameter matrices.
-              <Sidenote title="A quick analogy">
-                Picture a normal 8-layer network as an assembly line of 8 different workers, each
-                doing one step. A looped network is a single worker who examines the same canvas 8
-                times, improving the draft on each pass.
+              <Tex tex="L" /> distinct layers, each with its own learned weights. A{' '}
+              <em>looped architecture</em> trains a single reusable block <Tex tex="f_\theta" /> and
+              applies that same block <Tex tex="T" /> times in sequence. Work such as Universal
+              Transformers, Huginn, and Ouro revived this idea for language modeling because reusing
+              one parameter matrix lets a network spend additional computation on harder inputs
+              without increasing checkpoint size.
+              <Sidenote title="A plain analogy">
+                Picture an 8-layer network as an assembly line of 8 specialists, each inspecting an
+                image once. A looped network is a single specialist who returns to the same canvas
+                8 times, refining the draft with each pass.
               </Sidenote>
             </p>
             <Tex display tex="h_t = f_\theta(h_{t-1},\; x_0), \qquad t = 1, 2, \dots, T" />
             <p>
-              In this equation, <Tex tex="x_0" /> is the initial feature map produced from the input
-              image by a small entry network called the <em>stem</em>, and <Tex tex="h_t" /> is the
-              hidden representation after <Tex tex="t" /> passes through the shared block. Studying
-              this setup in computer vision makes the mechanism unusually concrete because hidden
-              states live on a 2D grid. Each convolutional pass combines information from neighboring
-              cells, so every extra iteration expands the spatial region that influences a given
-              output pixel (its <em>receptive field</em>). On tasks such as tracing a maze, we can
-              observe the model&apos;s predicted path and update magnitudes move cell by cell down
-              the corridors.
+              Here <Tex tex="x_0" /> is the initial 2D feature grid produced from the raw photograph
+              by a small entry layer called the <em>stem</em>, and <Tex tex="h_t" /> is the hidden
+              state after <Tex tex="t" /> passes through the shared block. Vision gives us a clear
+              window into how this recursion works because every hidden state keeps its spatial
+              height and width. We can render the learned filters directly, follow individual
+              channels as they sharpen across iterations, and click any image patch in a looped
+              Vision Transformer to watch its attention weights reorganize from step 1 to step 16.
             </p>
             <p>
-              Before looking at results, it helps to set up a fair comparison. Comparing a looped
-              model only against a shallow 1-layer network can be misleading, because running the
-              shared block <Tex tex="T" /> times performs roughly <Tex tex="T" /> times as many
-              floating-point operations (FLOPs). Whenever we evaluate a family of models below, we
-              include three baselines:
+              Whenever you test a looped model against a standard network, the comparison needs to
+              control for compute. Running one shared block 8 times executes roughly 8 times as many
+              floating-point operations (FLOPs) as running it once. Across every family in this
+              guide, we compare three designs side by side:
             </p>
             <ul>
               <li>
-                <strong>Shallow Normal:</strong> one unique block run once, matching the looped
-                model&apos;s small parameter count while using much less compute.
+                <strong>Shallow Normal:</strong> one unique block executed once, matching the looped
+                model&apos;s compact parameter count while using far fewer FLOPs.
               </li>
               <li>
-                <strong>Deep Unrolled:</strong> <Tex tex="T" /> distinct blocks run sequentially,
-                matching the looped model&apos;s effective depth and total FLOPs while storing far
+                <strong>Deep Unrolled:</strong> <Tex tex="T" /> distinct blocks executed in sequence,
+                matching the looped model&apos;s effective depth and total compute while storing far
                 more parameters.
               </li>
               <li>
                 <strong>Looped Model:</strong> one shared block (or small shared cell) iterated{' '}
                 <Tex tex="T" /> times. It keeps the shallow parameter count, matches the deep
-                model&apos;s compute during training, and allows us to run extra iterations{' '}
-                <Tex tex="T_{\text{test}} > T_{\text{train}}" /> at inference time.
+                baseline&apos;s FLOPs during training, and lets us vary the loop budget{' '}
+                <Tex tex="T_{\text{test}}" /> freely at inference time.
               </li>
             </ul>
-          </section>
-
-          {/* Section 2: Architecture and Shapes */}
-          <section className="prose">
-            <h2 id="sec-arch">The Shape Problem: Pyramids vs. Loops</h2>
-            <p className="sidenote-anchor">
-              Looping a Transformer is straightforward because every layer maps a token sequence of
-              shape <code>(batch, tokens, channels)</code> back to the exact same shape. Traditional
-              convolutional networks such as ResNet and ConvNeXt are built as <em>pyramids</em>: as
-              data moves forward through stages, spatial height and width shrink while the number of
-              channels doubles. That shape mismatch prevents you from feeding the output of a late
-              stage directly back into an early stage.
-              <Sidenote title="What is input injection?">
-                Input injection (sometimes called <em>recall</em>) concatenates the initial stem
-                features <Tex tex="x_0" /> with the current hidden state <Tex tex="h_{t-1}" /> at
-                every iteration. This gives the shared block a fresh copy of the original image
-                evidence so repeated updates do not drift away from what is actually on screen.
-              </Sidenote>
-            </p>
             <p>
-              To cover the main ways practitioners resolve this shape constraint in vision, we
-              compare three architectural families on the same images and resolution:
+              One small structural constraint separates Transformers from classical convolutional
+              networks. A Vision Transformer keeps the same sequence shape from its first layer to
+              its last, so feeding a block&apos;s output back into its input requires no resizing.
+              Traditional CNNs such as ResNet shrink spatial height and width across stages while
+              doubling channels, so a late stage cannot feed directly back into an early stage. In
+              Figure 1, you can unroll three ways researchers make looping work in vision: an{' '}
+              <strong>isotropic ConvNeXt CNN</strong> that keeps a fixed <code>16×16</code> grid, a{' '}
+              <strong>pyramidal ResNet</strong> that loops inside each spatial stage, and an{' '}
+              <strong>isotropic Vision Transformer</strong> over 256 patches.
             </p>
-            <ul>
-              <li>
-                <strong>Isotropic ConvNeXt CNN:</strong> the stem immediately downsamples a{' '}
-                <code>128×128</code> image to a fixed <code>16×16</code> grid with 192 channels.
-                Every block keeps that exact shape, making it the closest convolutional counterpart
-                to a looped Transformer. We test a 1-block shallow model, an 8-block deep model, a
-                1-block looped model run 8 times (<code>1×8</code>), and a 2-block cell looped 4
-                times (<code>2×4</code>).
-              </li>
-              <li>
-                <strong>Pyramidal Per-Stage ResNet:</strong> keeps three shrinking spatial stages
-                (<code>32×32</code>, <code>16×16</code>, and <code>8×8</code>). The normal model
-                uses 4 distinct residual blocks per stage (12 blocks total), while the looped model
-                learns 1 shared block per stage and applies it 4 times inside that stage.
-              </li>
-              <li>
-                <strong>Isotropic Vision Transformer (ViT):</strong> splits the{' '}
-                <code>128×128</code> image into <code>8×8</code> patches, giving a sequence of{' '}
-                <code>16×16 = 256</code> tokens with global self-attention. Using the same{' '}
-                <code>16×16</code> layout lets us compare local convolutions and global attention on
-                equal footing.
-              </li>
-            </ul>
           </section>
 
           <InteractiveUnroller />
 
-          {/* Section 3: Act 1 */}
+          {/* 02 · Anatomy & Learned Filters */}
           <section className="prose">
-            <h2 id="sec-act1">
-              <span className="act-badge">Act 1 · Natural Image Classification</span>
+            <h2 id="sec-anatomy">
+              <span className="section-index terracotta">Section 02 · Internals</span>
               <br />
-              How Much Does Weight Sharing Save on Real Photos?
+              Inside One Loop: Block Anatomy and Learned Filters
             </h2>
             <p className="sidenote-anchor">
-              Our first set of experiments tests all eight models on <strong>Imagenette</strong>, a
-              subset of 10 distinct ImageNet classes (such as tench, church, parachute, and garbage
-              truck) resized to <code>128×128</code> pixels. Every looped isotropic model is trained
-              with <em>progressive supervision</em>, which means we attach the shared classifier head
-              to every loop step <Tex tex="t = 1 \dots 8" /> during training so intermediate states
-              learn to represent meaningful class scores rather than arbitrary scratchpad values.
-              <Sidenote title="Why Imagenette?">
-                Small 32×32 datasets like CIFAR are fast to train, but their thumbnails make spatial
-                activation overlays hard to read. Using 128×128 photographs keeps training fast on a
-                single GPU while leaving enough spatial detail to inspect what each model focuses on.
+              Before watching a full photograph evolve over 16 iterations, it helps to open the
+              single block that performs every update. Both our looped ConvNeXt CNN and our looped
+              Vision Transformer share two stabilizing mechanisms. First, they use{' '}
+              <em>input injection</em> (sometimes called recall): at every step, the block
+              concatenates the previous hidden state <Tex tex="h_{t-1}" /> with the original stem
+              features <Tex tex="x_0" /> before projecting back down. That prevents repeated residual
+              updates from losing fine details of the raw photograph. Second, they apply{' '}
+              <em>LayerScale</em>, a learned vector <Tex tex="\gamma" /> initialized to a small value
+              that scales each residual update before adding it back to the state.
+              <Sidenote title="Why LayerScale matters">
+                When the same block runs 8 or 16 times in a row, even a slightly oversized update
+                compounds across steps. Small learned <Tex tex="\gamma" /> values keep each pass
+                closer to a smooth incremental correction.
               </Sidenote>
+            </p>
+            <p>
+              What happens inside the filter weights themselves when one block has to play the role
+              of both an early layer and a late layer? In a standard 8-layer CNN, early layers
+              learn oriented edge detectors and late layers combine those edges into object parts.
+              In a looped CNN, the exact same <code>5×5</code> depthwise kernels apply at step 1,
+              step 4, and step 8. Inspecting the real learned weights below lets you see the exact
+              spatial patterns the optimizer settled on, as well as the learned norm ratio between
+              recycled memory (<Tex tex="h_{t-1}" />) and fresh input recall (<Tex tex="x_0" />).
+            </p>
+          </section>
+
+          <LoopAnatomyAndFilters data={internals} />
+
+          {/* 03 · Deep Activation Microscope */}
+          <section className="prose">
+            <h2 id="sec-microscope">
+              <span className="section-index terracotta">Section 03 · Internals</span>
+              <br />
+              Watching the Internals Loop: Activations, Channels, and Attention
+            </h2>
+            <p className="sidenote-anchor">
+              A common question about looped networks is whether repeated passes actually change the
+              representation in structured ways, or whether the model solves the image on step 1 and
+              spends steps 2 through 8 coasting. Figure 3 places both trained looped models under a
+              four-lens microscope on 8 real validation photographs from Imagenette. Any tile
+              labeled <code>flip</code> marks an actual image where the model guessed the wrong
+              class on step 1 and switched to the correct class by step 8.
+              <Sidenote title="Four ways to look inside">
+                <strong>Spatial Map</strong> overlays activation energy or step-to-step change onto
+                the image. <strong>Feature Channels</strong> shows 8 individual hidden channels
+                changing shape across time. <strong>Click-to-Attend</strong> and{' '}
+                <strong>Per-Head Maps</strong> expose how the looped ViT routes global context.
+              </Sidenote>
+            </p>
+            <p>
+              Try switching to <strong>Edit Delta</strong> inside the Spatial Map lens first: this
+              plots <Tex tex="\|h_t - h_{t-1}\|_2" />, which highlights the exact image regions the
+              shared block is actively rewriting on iteration <Tex tex="t" />. Then switch to{' '}
+              <strong>Feature Channels</strong> to watch individual channels brighten over the
+              subject and fade over flat background sky. Finally, select the{' '}
+              <strong>Looped ViT</strong> and click different patches on the photo under{' '}
+              <strong>Click-to-Attend</strong>. Because self-attention connects every token to every
+              other token on every step, clicking a patch on the object&apos;s edge lets you see
+              whether attention gathers global context immediately at step 1 or sharpens onto the
+              same object as the loop progresses.
+            </p>
+          </section>
+
+          <InternalsMicroscope data={internals} />
+
+          {/* 04 · What Looping More Means */}
+          <section className="prose">
+            <h2 id="sec-looping-more">
+              <span className="section-index ochre">Section 04 · Extrapolation</span>
+              <br />
+              What Does &ldquo;Looping More&rdquo; Actually Mean?
+            </h2>
+            <p className="sidenote-anchor">
+              During training, both looped models always stop at <Tex tex="T_{\text{train}} = 8" />{' '}
+              iterations. Because no weights depend on the step number, nothing stops us from
+              unrolling the exact same block for 12, 16, or 24 steps at evaluation time. Readers
+              often expect extra loops to either keep improving accuracy forever or crash right
+              after step 8. Real behavior on natural photos sits between those extremes.
+              <Sidenote title="Accuracy can hide churn">
+                Even if overall accuracy moves by only 0.2% between step 8 and step 16, individual
+                images can still trade places. The Mind-Change Breakdown counts both newly fixed
+                images and newly broken ones.
+              </Sidenote>
+            </p>
+            <p>
+              To separate genuine refinement from wishful thinking, Figure 4 tracks three full
+              validation curves from <code>t = 1</code> to <code>t = 24</code>: top-1 accuracy,
+              average prediction entropy (how uncertain the softmax probabilities remain), and the
+              class flip rate (how many images change their top-1 label from one step to the next).
+              The shaded amber band marks iterations past <code>T_train = 8</code> that the model
+              never encountered during optimization.
+            </p>
+          </section>
+
+          <LoopingMoreExplorer data={internals} />
+
+          {/* 05 · Vision Family Benchmarks */}
+          <section className="prose">
+            <h2 id="sec-families">
+              <span className="section-index">Section 05 · Act 1 Benchmarks</span>
+              <br />
+              How Looped Models Compare Across Three Vision Families
+            </h2>
+            <p>
+              With the internal mechanics visible, we can step back and ask how much weight sharing
+              costs or saves across complete model families on <strong>Imagenette</strong> (10
+              distinct ImageNet classes at <code>128×128</code> resolution). Every isotropic looped
+              model uses <em>progressive supervision</em>, meaning the shared classification head is
+              applied at every iteration <Tex tex="t = 1 \dots 8" /> during training so intermediate
+              states learn calibrated class scores. That lets you exit early at step 3 or step 4 if
+              you need lower latency, or run all 8 steps for full accuracy.
             </p>
           </section>
 
@@ -336,18 +422,19 @@ export default function App() {
               </div>
 
               {mShallow && mDeep && mLoop && (
-                <Callout title="Empirical Summary for Act 1">
-                  Within the isotropic CNN family, looping a single shared block 8 times lowers the
-                  parameter count from <strong>{(mDeep.params / 1e6).toFixed(2)}M</strong> to{' '}
-                  <strong>{(mLoop.params / 1e6).toFixed(2)}M</strong> while keeping FLOPs equal. The
-                  looped CNN achieves <strong>{(mLoop.bestValAcc * 100).toFixed(1)}%</strong>{' '}
+                <Callout title={`Empirical Summary for Act 1 (${act1.hardware}, ${act1.epochs} epochs)`}>
+                  In the isotropic ConvNeXt family, looping one shared block 8 times cuts parameters
+                  from <strong>{(mDeep.params / 1e6).toFixed(2)}M</strong> to{' '}
+                  <strong>{(mLoop.params / 1e6).toFixed(2)}M</strong> (
+                  {(mDeep.params / Math.max(mLoop.params, 1)).toFixed(1)}× smaller) while matching
+                  FLOPs. It reaches <strong>{(mLoop.bestValAcc * 100).toFixed(1)}%</strong> best
                   validation accuracy, compared with{' '}
-                  <strong>{(mDeep.bestValAcc * 100).toFixed(1)}%</strong> for the deep unrolled
-                  baseline and <strong>{(mShallow.bestValAcc * 100).toFixed(1)}%</strong> for the
-                  shallow 1-block model.
+                  <strong>{(mDeep.bestValAcc * 100).toFixed(1)}%</strong> for the 8-block unrolled
+                  model and <strong>{(mShallow.bestValAcc * 100).toFixed(1)}%</strong> for the
+                  1-block shallow baseline.
                   {mPyrNorm && mPyrLoop && (
                     <>
-                      {' '}In the pyramidal ResNet family, per-stage weight sharing shrinks
+                      {' '}In the pyramidal ResNet family, per-stage weight sharing lowers
                       parameters from <strong>{(mPyrNorm.params / 1e6).toFixed(2)}M</strong> to{' '}
                       <strong>{(mPyrLoop.params / 1e6).toFixed(2)}M</strong>, reaching{' '}
                       <strong>{(mPyrLoop.bestValAcc * 100).toFixed(1)}%</strong> versus{' '}
@@ -357,11 +444,12 @@ export default function App() {
                   )}
                   {mVitDeep && mVitLoop && (
                     <>
-                      {' '}For Vision Transformers, the looped ViT reaches{' '}
-                      <strong>{(mVitLoop.bestValAcc * 100).toFixed(1)}%</strong> versus{' '}
-                      <strong>{(mVitDeep.bestValAcc * 100).toFixed(1)}%</strong> for the deep ViT
-                      with {(mVitDeep.params / Math.max(mVitLoop.params, 1)).toFixed(1)}× fewer
-                      parameters.
+                      {' '}Among Vision Transformers, the looped ViT achieves{' '}
+                      <strong>{(mVitLoop.bestValAcc * 100).toFixed(1)}%</strong> with{' '}
+                      <strong>{(mVitLoop.params / 1e6).toFixed(2)}M</strong> parameters, compared
+                      with <strong>{(mVitDeep.bestValAcc * 100).toFixed(1)}%</strong> at{' '}
+                      <strong>{(mVitDeep.params / 1e6).toFixed(2)}M</strong> parameters for the
+                      8-block deep ViT.
                     </>
                   )}
                 </Callout>
@@ -369,55 +457,48 @@ export default function App() {
             </section>
           )}
 
-          <Act1StepScrubber data={act1Samples} />
-
-          {/* Section 4: Ablations */}
+          {/* 06 · Ablations & Fixed-Point Dynamics */}
           <section className="prose">
-            <h2 id="sec-ablations">What Breaks When You Naively Loop a CNN?</h2>
+            <h2 id="sec-ablations">
+              <span className="section-index viridian">Section 06 · Stability &amp; Geometry</span>
+              <br />
+              What Breaks Naive Loops, and Do States Settle Into a Fixed Point?
+            </h2>
             <p className="sidenote-anchor">
-              If you take a conventional CNN block and wrap it in a loop, performance often drops
-              for reasons that have little to do with parameter capacity. We isolated three common
-              design choices in our ablation suite, changing one component at a time while holding
-              the rest of the isotropic ConvNeXt architecture fixed.
-              <Sidenote title="Why BatchNorm struggles">
-                <code>BatchNorm2d</code> keeps a single running average of channel mean and variance
-                to normalize features at evaluation time. Inside a loop, step 1 may contain mostly
-                low-level edge detectors while step 8 contains higher-level object features, so one
-                shared set of statistics cannot fit both distributions well.
+              Wrapping an existing CNN block in a loop often underperforms for reasons unrelated to
+              parameter count. We isolated four common design choices while holding the rest of the
+              isotropic ConvNeXt model constant: normalization type, input injection, progressive
+              supervision, and learned step embeddings.
+              <Sidenote title="Why BatchNorm breaks">
+                <code>BatchNorm2d</code> tracks one running mean and variance across all steps.
+                Because step 1 holds low-level edge patterns while step 8 holds high-level class
+                features, a single averaged statistic fits neither iteration cleanly.
               </Sidenote>
             </p>
-            <ol>
-              <li>
-                <strong>Normalization choice (BatchNorm vs. LayerNorm):</strong> Because shared{' '}
-                <code>BatchNorm2d</code> merges statistics across every loop step, activation scales
-                can shift across iterations and hurt validation accuracy. Replacing it with{' '}
-                <code>LayerNorm2d</code> or <code>GroupNorm</code> normalizes each sample
-                independently without maintaining running averages across time.
-              </li>
-              <li>
-                <strong>Input injection (with vs. without <Tex tex="x_0" />):</strong> If a looped
-                block receives only its previous hidden state <Tex tex="h_{t-1}" />, fine details
-                from the original image have to survive every single residual update. Concatenating
-                the stem tensor <Tex tex="x_0" /> at each step gives the block persistent access to
-                the input, which helps stabilize deeper iterations.
-              </li>
-              <li>
-                <strong>Supervision and step embeddings:</strong> Applying the training loss only at
-                the final iteration <Tex tex="t = T" /> means earlier steps are never encouraged to
-                produce readable class predictions, which prevents early exiting. Conversely, adding
-                a learned step vector <Tex tex="e_t" /> lets the block specialize for each iteration
-                index, though it binds the model to step indices seen during training and can reduce
-                reliability when evaluating past <Tex tex="T_{\text{train}}" />.
-              </li>
-            </ol>
+            {ablBase && ablBn && ablNoInj && ablFinal && ablStep && (
+              <Callout title={`Measured Ablation Impact (${ablations?.hardware ?? 'GPU'}, ${ablations?.epochs ?? 40} epochs)`}>
+                Relative to our baseline looped ConvNeXt (
+                <strong>{(ablBase.bestValAcc * 100).toFixed(1)}%</strong> best,{' '}
+                <strong>{(ablBase.finalValAcc * 100).toFixed(1)}%</strong> final), swapping{' '}
+                <code>LayerNorm2d</code> for shared <code>BatchNorm2d</code> causes the largest drop,
+                falling to <strong>{(ablBn.bestValAcc * 100).toFixed(1)}%</strong> best and{' '}
+                <strong>{(ablBn.finalValAcc * 100).toFixed(1)}%</strong> final. Removing{' '}
+                <Tex tex="x_0" /> input injection lowers accuracy to{' '}
+                <strong>{(ablNoInj.bestValAcc * 100).toFixed(1)}%</strong> best (
+                <strong>{(ablNoInj.finalValAcc * 100).toFixed(1)}%</strong> final). Training with
+                final-step loss only finishes near{' '}
+                <strong>{(ablFinal.bestValAcc * 100).toFixed(1)}%</strong> best while losing usable
+                early-exit predictions at intermediate steps. Adding learned step embeddings matches
+                the baseline at <strong>{(ablStep.bestValAcc * 100).toFixed(1)}%</strong> inside{' '}
+                <code>T = 8</code>, at the cost of binding the weights to training-time step indices.
+              </Callout>
+            )}
 
             <DeepDive title="Exact Progressive Loss Formulation (Act 1)">
               <p>
-                For isotropic looped models, we pass the intermediate hidden state{' '}
-                <Tex tex="h_t" /> through the shared classification head <Tex tex="g" /> at every
-                step <Tex tex="t = 1 \dots T" />. We weight the final step most heavily and give
-                earlier steps linearly increasing weights so later steps contribute stronger
-                gradients while early steps still learn useful representations:
+                We apply the shared classifier <Tex tex="g" /> at every step{' '}
+                <Tex tex="t = 1 \dots T" />, weighting the final step most heavily while assigning
+                linearly increasing weight to earlier steps:
               </p>
               <Tex
                 display
@@ -432,180 +513,105 @@ export default function App() {
 
           <AblationLab data={ablations} />
 
-          {/* Section 5: Fixed-Point Dynamics */}
           <section className="prose">
-            <h2 id="sec-dynamics">Do Looped Vision Models Settle Into a Fixed Point?</h2>
             <p className="sidenote-anchor">
-              A natural way to understand repeated application of a single function{' '}
-              <Tex tex="h_t = f_\theta(h_{t-1}, x_0)" /> is to borrow tools from dynamical systems.
-              In Deep Equilibrium Models, iteration aims to reach a <em>fixed point</em>{' '}
-              <Tex tex="h^* = f_\theta(h^*, x_0)" /> where running another pass leaves the state
-              almost unchanged. Even without an explicit equilibrium solver, we can check whether a
-              standard looped CNN or ViT approaches a steady state by plotting three diagnostics
-              across iterations: the relative step difference{' '}
+              A helpful geometric lens on repeated updates <Tex tex="h_t = f_\theta(h_{t-1}, x_0)" />{' '}
+              comes from dynamical systems. In Deep Equilibrium Models, iteration seeks a{' '}
+              <em>fixed point</em> <Tex tex="h^* = f_\theta(h^*, x_0)" /> where extra passes stop
+              moving the state. Figure 7 checks whether standard looped CNNs and ViTs settle near a
+              steady state by measuring the relative step difference{' '}
               <Tex tex="\|h_t - h_{t-1}\|_2 / \|h_t\|_2" />, cosine similarity to the final state,
-              and pairwise <strong>Linear CKA</strong> across steps.
-              <Sidenote title="What is Linear CKA?">
-                Centered Kernel Alignment (CKA) compares two layers by asking whether they group a
-                batch of images in similar geometric relationships. It ranges from 0 (unrelated) to
-                1 (identical up to rotation and uniform scaling). A bright square in the bottom
-                right means later iterations are producing very similar representations.
+              and pairwise <strong>Linear CKA</strong> across iterations.
+              <Sidenote title="Reading Linear CKA">
+                Centered Kernel Alignment compares two representations by checking whether they
+                place images in similar relative geometry. Values near 1.0 in the lower-right
+                triangle mean late steps are producing nearly identical internal layouts.
               </Sidenote>
             </p>
           </section>
 
           <FixedPointDynamics data={act1} />
 
-          {/* Section 6: Act 2 */}
+          {/* 07 · Compact Closing Case Study: 2D Mazes */}
           <section className="prose">
-            <h2 id="sec-act2">
-              <span className="act-badge">Act 2 · Algorithmic Visual Reasoning</span>
+            <h2 id="sec-mazes">
+              <span className="section-index ochre">Section 07 · Closing Case Study</span>
               <br />
-              Scaling Compute at Test Time on 2D Mazes
+              When Extra Loops Solve Larger Problems: 2D Mazes
             </h2>
-            <p className="sidenote-anchor">
-              On static image recognition in Act 1, looping mainly serves as parameter compression
-              with early-exit flexibility. To see why researchers are excited about looped models
-              for <em>test-time compute scaling</em>, we need a task where extra iterations solve
-              harder problems that a fixed-depth network cannot finish in one pass. Following the{' '}
-              <em>Deep Thinking</em> line of work (Schwarzschild et al., 2021; Bansal et al., 2022),
-              we train three models strictly on small <strong>9×9 and 13×13 2D mazes</strong> with a
-              training depth of <Tex tex={`T_{\\text{train}} = ${act2?.trainSteps ?? 20}`} /> steps,
-              and then evaluate them on larger <strong>19×19, 25×25, and 31×31 mazes</strong>.
-              <Sidenote title="Why maze size exposes fixed depth">
-                In a convolutional network, every 3×3 layer shifts information by at most one grid
-                cell in each direction. A fixed-depth CNN therefore has a maximum communication
-                distance. When a winding maze path exceeds that distance, extra parameters in the
-                same fixed number of layers cannot bridge the gap from start to goal.
-              </Sidenote>
-            </p>
             <p>
-              Every maze is represented as a 3-channel grid: channel 0 marks open corridors versus
-              walls, channel 1 marks the start cell, and channel 2 marks the goal cell. The target
-              is a binary mask over the grid indicating the unique shortest path. We measure both{' '}
-              <em>exact-match accuracy</em> (every single cell in the maze must be classified
-              correctly) and <em>path F1 score</em> (cell-level overlap between predicted and true
-              path pixels). All three architectures are trained on the same mazes:
+              On natural photographs, looping primarily compresses parameters and enables early
+              exiting because 8 passes already cover most of a <code>128×128</code> image. To verify
+              when extra iterations unlock capabilities a fixed-depth model lacks completely, we
+              include a compact closing experiment following Bansal et al. (2022). We train three
+              models exclusively on small <strong>9×9 and 13×13 mazes</strong> with{' '}
+              <Tex tex={`T_{\\text{train}} = ${act2?.trainSteps ?? 20}`} /> steps, then evaluate
+              them on larger unseen grids up to <strong>31×31</strong>.
             </p>
-            <ul>
-              <li>
-                <strong>Deep Normal CNN:</strong> {act2?.trainSteps ?? 20} distinct residual recall
-                blocks. It matches the looped CNN&apos;s FLOPs at{' '}
-                <Tex tex={`T = ${act2?.trainSteps ?? 20}`} />, stores many more parameters, and
-                cannot run additional layers at test time.
-              </li>
-              <li>
-                <strong>Looped Recall CNN:</strong> a single shared residual block using{' '}
-                <code>GroupNorm</code> and raw-input concatenation <code>[hₜ, x]</code> at every
-                step. At evaluation time, we can iterate it up to <code>T = 100</code> times so
-                information propagates farther down longer corridors.
-              </li>
-              <li>
-                <strong>Looped ViT:</strong> a single shared Transformer block with dynamic 2D
-                sinusoidal positional embeddings, allowing it to run on arbitrary grid sizes. Because
-                self-attention connects every cell to every other cell in one step, this comparison
-                shows how global attention behaves versus local convolutions when grid sizes grow
-                past training.
-              </li>
-            </ul>
-
-            <DeepDive title="Why Progressive Recall Training Helps Extrapolation">
+            {mazeLoop && mazeNorm && mazeVit && (
               <p>
-                When a looped network always trains by running exactly{' '}
-                <Tex tex="T_{\text{train}}" /> steps from start to finish, it can learn a procedure
-                tied to that exact step count (such as waiting until step 20 to emit the path).
-                Following Bansal et al. (2022), on half of all training batches we first run a
-                random number of warm-up iterations <Tex tex="n \sim \mathrm{Uniform}(0, T-2)" />{' '}
-                with gradients turned off, detach <Tex tex="h_n" />, and backpropagate only through{' '}
-                <Tex tex="k \sim \mathrm{Uniform}(1, 8)" /> subsequent steps:
+                On the training grid sizes, both convolutional models reach{' '}
+                <strong>100.0% exact match</strong>, even though the looped recall CNN stores{' '}
+                <strong>133K parameters</strong> versus <strong>2.28M parameters</strong> for the
+                fixed-depth 20-layer CNN. On larger unseen mazes, fixed depth runs out of spatial
+                reach: exact match drops to <strong>68.5%</strong> on <code>19×19</code>,{' '}
+                <strong>27.0%</strong> on <code>25×25</code>, and <strong>7.0%</strong> on{' '}
+                <code>31×31</code>. Running the looped CNN for more steps raises exact match to{' '}
+                <strong>92.5%</strong> on <code>19×19</code> (<code>T = 40</code>),{' '}
+                <strong>66.5%</strong> on <code>25×25</code> (<code>T = 80</code>), and{' '}
+                <strong>31.0%</strong> on <code>31×31</code> (<code>T = 100</code>). By contrast,
+                our compact looped ViT (52K parameters) reaches 30.5% on <code>9×9</code> and 0.0% on
+                larger grids, highlighting how strongly local convolutional bias aids grid traversal.
               </p>
-              <Tex
-                display
-                tex="h_n = \mathrm{stop\_grad}\!\big(f_\theta^{(n)}(x_0, x)\big), \qquad \mathcal{L}_{\text{prog}} = \mathrm{CE}\!\big(g(f_\theta^{(k)}(h_n, x)),\, y\big)"
-              />
-              <p>
-                Training from arbitrary intermediate states encourages the shared block to learn a
-                consistent local update rule, pruning dead ends and reinforcing the true corridor
-                regardless of how many steps have already run. That makes running additional steps
-                at test time much more effective.
-              </p>
-            </DeepDive>
+            )}
           </section>
 
           <Act2OodScalingChart data={act2} samplesData={act2Samples} />
 
-          {mazeLoop && mazeNorm && mazeVit && (
-            <section className="prose">
-              <Callout title="Empirical Summary for Act 2 (Tesla T4)">
-                Both convolutional models reach <strong>100.0% exact match</strong> on the training
-                grid sizes (<code>9×9</code> and <code>13×13</code>), even though the looped recall
-                CNN stores <strong>133K parameters</strong> versus <strong>2.28M parameters</strong>{' '}
-                for the fixed-depth 20-layer CNN (about 17 times fewer weights). On unseen larger
-                mazes, the fixed-depth CNN falls to <strong>68.5%</strong> on <code>19×19</code>,{' '}
-                <strong>27.0%</strong> on <code>25×25</code>, and <strong>7.0%</strong> on{' '}
-                <code>31×31</code>. Running the looped CNN for more iterations pushes exact-match
-                accuracy up to <strong>92.5%</strong> on <code>19×19</code> (<code>T = 40</code>),{' '}
-                <strong>66.5%</strong> on <code>25×25</code> (<code>T = 80</code>), and{' '}
-                <strong>31.0%</strong> on <code>31×31</code> (<code>T = 100</code>). Notice two
-                useful caveats visible in Figure 6: first, accuracy can soften slightly after
-                passing the peak iteration count (for example, <code>19×19</code> moves from 92.5%
-                at <code>T = 40</code> to 89.0% at <code>T = 100</code>); second, the compact looped
-                ViT (52K parameters) reaches 30.5% on <code>9×9</code>, 2.0% on <code>13×13</code>,
-                and 0.0% on larger grids, showing how strongly local convolutional bias matters when
-                learning a grid-traversal algorithm.
-              </Callout>
-            </section>
-          )}
-
-          {/* Section 7: Live ONNX Playground */}
           <section className="prose">
-            <h2 id="sec-playground">Try It Yourself: Live In-Browser Maze Solver</h2>
-            <p className="sidenote-anchor">
-              Because the looped recall CNN reuses one compact block, we can export it as three
-              small ONNX files (<code>stem</code>, <code>step</code>, and <code>head</code>) with
-              dynamic height and width dimensions, and execute them directly in your browser using{' '}
-              <code>onnxruntime-web</code> (WebAssembly). Nothing is sent to a server. You can
-              generate a new maze, draw or erase walls, move the start or goal cell, and compare the
-              looped model step by step against the fixed-depth baseline.
-              <Sidenote title="Suggested experiment">
-                Select a <strong>21×21</strong> or <strong>25×25</strong> maze, switch the overlay
-                to <strong>Latent Delta</strong>, and press <strong>Solve Live</strong>. Watch how
-                the regions of active change travel along corridors, then increase{' '}
-                <strong>Max T</strong> from 16 to 56 to observe whether extra iterations improve the
-                predicted path.
-              </Sidenote>
+            <p>
+              Because the looped recall CNN reuses one tiny block, it exports cleanly as three
+              dynamic-shape ONNX files (<code>stem</code> 8.8 KB, <code>step</code> 444 KB,{' '}
+              <code>head</code> 73 KB) that execute directly in your browser via WebAssembly. Try
+              drawing a winding <code>21×21</code> maze below and watching how the delta overlay
+              walks step by step down the corridors.
             </p>
           </section>
 
           <LiveMazePlayground />
 
-          {/* Section 8: Takeaways */}
+          {/* 08 · Practical Takeaways */}
           <section className="prose">
-            <h2 id="sec-takeaways">Practical Takeaways for Builders and Researchers</h2>
-            <p>
-              Taken together, the two sets of experiments show that looped vision architectures are
-              most useful when their inductive bias matches the computation the task requires:
-            </p>
+            <h2 id="sec-takeaways">
+              <span className="section-index">Section 08 · Summary</span>
+              <br />
+              Practical Takeaways for Builders and Researchers
+            </h2>
             <ul>
               <li>
-                <strong>For natural image recognition (Act 1):</strong> Weight sharing works well as
-                a way to shrink parameter storage while keeping accuracy near a deeper unrolled
-                model at equal FLOPs. Pairing looping with progressive supervision also gives you
-                usable early predictions at smaller step counts when compute budgets vary.
+                <strong>On natural images, looping trades depth-in-weights for depth-in-time:</strong>{' '}
+                A single shared block with input injection and <code>LayerNorm</code> can approach
+                the accuracy of an 8-layer unrolled stack at equal FLOPs while cutting parameters by
+                roughly 3× to 6× and supporting early exits via progressive supervision.
               </li>
               <li>
-                <strong>For iterative spatial reasoning (Act 2):</strong> Looping enables genuine
-                test-time compute scaling. Unlike a fixed-depth network whose spatial reach is
-                locked during training, a looped recall CNN trained on small mazes can run extra
-                iterations on larger mazes at inference time, provided it uses sample-independent
-                normalization (<code>GroupNorm</code> or <code>LayerNorm</code>), input injection,
-                and progressive detached training.
+                <strong>Inspect internals before trusting headline numbers:</strong> Two models
+                with identical accuracy at step 8 can behave very differently across steps 1 through
+                24. Checking edit-delta maps, feature channel evolution, attention routing, and
+                mind-change flip counts reveals whether iterations are actively refining evidence or
+                coasting near a fixed point.
               </li>
               <li>
-                <strong>Convolutions and attention trade off differently across tasks:</strong>{' '}
-                Global self-attention lets a ViT gather distant context in fewer iterations on a
-                fixed image grid, while local translation-equivariant convolutions naturally handle
-                unseen spatial sizes when algorithms must generalize beyond the training grid.
+                <strong>Looping stability depends on a small recipe:</strong> Avoid shared{' '}
+                <code>BatchNorm2d</code> inside loops, keep <Tex tex="x_0" /> input recall connected
+                at every iteration, pair updates with LayerScale, and use progressive detached
+                training whenever you want extrapolation past <Tex tex="T_{\text{train}}" />.
+              </li>
+              <li>
+                <strong>Local bias and global attention shine on different tasks:</strong> Global
+                self-attention lets a looped ViT gather far-apart image cues in fewer passes on a
+                fixed grid, while translation-equivariant convolutions extrapolate much more
+                reliably when spatial algorithms face larger grids at test time.
               </li>
             </ul>
 
@@ -614,7 +620,7 @@ export default function App() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Act 2 Model</th>
+                      <th>Case Study Model (Mazes)</th>
                       <th className="num">Params</th>
                       <th className="num">13×13 (ID) Exact</th>
                       <th className="num">19×19 (OOD) Exact</th>
@@ -649,10 +655,10 @@ export default function App() {
       <footer className="article-footer">
         <div className="footer-inner">
           <div>
-            <h4>About This Project</h4>
+            <h4>About This Guide</h4>
             <p style={{ margin: 0 }}>
-              An open, reproducible study comparing standard and looped vision architectures on
-              natural image classification and algorithmic spatial reasoning.
+              An open, reproducible visual exploration of looped vision architectures, built with
+              PyTorch, real exported activation tensors, and client-side ONNX Runtime WebAssembly.
             </p>
           </div>
           <div>
@@ -665,9 +671,9 @@ export default function App() {
             </ul>
           </div>
           <div>
-            <h4>Open Source</h4>
+            <h4>Reproduce Everything</h4>
             <p style={{ margin: 0 }}>
-              Code, Colab Pro notebooks, Kaggle GPU scripts, and exported ONNX models:{' '}
+              Source code, Colab Pro notebooks, Kaggle GPU scripts, and exported weights:{' '}
               <a href={REPO_URL}>{REPO_URL.replace('https://', '')}</a>
             </p>
           </div>

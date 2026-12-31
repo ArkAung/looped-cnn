@@ -3,9 +3,9 @@ import { Act2MazesData, Act2SamplesData } from '../types/data';
 import { FigurePlate } from './Layout';
 
 const MODEL_COLORS: Record<string, string> = {
-  maze_cnn_looped: '#1d5fa7',
+  maze_cnn_looped: '#1d4e89',
   maze_cnn_normal: '#525866',
-  maze_vit_looped: '#c24d2c',
+  maze_vit_looped: '#c84b31',
 };
 
 export const Act2OodScalingChart: React.FC<{
@@ -29,7 +29,7 @@ export const Act2OodScalingChart: React.FC<{
       id: m.id,
       label: m.label,
       isLooped: m.isLooped,
-      color: MODEL_COLORS[m.id] ?? '#1d5fa7',
+      color: MODEL_COLORS[m.id] ?? '#1d4e89',
       entry: m.ood[sizeKey],
     }));
   }, [data, sizeKey]);
@@ -105,7 +105,7 @@ export const Act2OodScalingChart: React.FC<{
                   bg = `rgba(82, 88, 102, ${Math.min(1, prob * 0.95).toFixed(2)})`;
                 }
               }
-              if (isStart) bg = '#197a6e';
+              if (isStart) bg = '#1e6f5c';
               if (isGoal) bg = '#d9381e';
               return <div key={`${r}-${c}`} style={{ background: bg }} />;
             })
@@ -118,7 +118,7 @@ export const Act2OodScalingChart: React.FC<{
   return (
     <FigurePlate
       id="fig-act2-ood"
-      label="Figure 6"
+      label="Figure 8"
       title="The Core Result: Test-Time Compute Scaling on Unseen Larger Mazes"
       controls={
         <>
@@ -192,12 +192,12 @@ export const Act2OodScalingChart: React.FC<{
               y1={pad.t}
               x2={sx(data.trainSteps)}
               y2={h - pad.b}
-              stroke="#1d5fa7"
+              stroke="#1d4e89"
               strokeWidth={1.2}
               strokeDasharray="4 3"
               opacity={0.65}
             />
-            <text x={sx(data.trainSteps) + 4} y={18} fontSize={9.5} fontWeight={600} fill="#1d5fa7">
+            <text x={sx(data.trainSteps) + 4} y={18} fontSize={9.5} fontWeight={600} fill="#1d4e89">
               Test-time extrapolation (T &gt; {data.trainSteps})
             </text>
 
@@ -276,7 +276,7 @@ export const Act2OodScalingChart: React.FC<{
         </div>
 
         {/* Summary table across all grid sizes */}
-        <div style={{ background: '#faf9f6', border: '1px solid var(--border)', borderRadius: 6, padding: 14, minWidth: 0 }}>
+        <div style={{ background: '#f2eee4', border: '1px solid var(--border)', borderRadius: 6, padding: 14, minWidth: 0 }}>
           <div style={{ fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--ink-muted)', marginBottom: 8 }}>
             Peak {metric === 'exactAcc' ? 'Exact Match' : 'Path F1'} Across All Sizes
           </div>

@@ -33,9 +33,9 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
     yRange?: [number, number]
   ) => {
     const series = [
-      cnnLoop && { label: 'Looped CNN', color: '#1d5fa7', ...getter(cnnLoop), dashed: false },
+      cnnLoop && { label: 'Looped CNN', color: '#1d4e89', ...getter(cnnLoop), dashed: false },
       cnnDeep && { label: 'Deep Normal CNN', color: '#525866', ...getter(cnnDeep), dashed: true },
-      vitLoop && { label: 'Looped ViT', color: '#c24d2c', ...getter(vitLoop), dashed: false },
+      vitLoop && { label: 'Looped ViT', color: '#c84b31', ...getter(vitLoop), dashed: false },
     ].filter((s): s is { label: string; color: string; xs: number[]; ys: number[]; dashed: boolean } =>
       Boolean(s && s.ys.length > 1)
     );
@@ -128,7 +128,7 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
   return (
     <FigurePlate
       id="fig-dynamics"
-      label="Figure 5"
+      label="Figure 7"
       title="Dynamical Systems View: Contraction, Drift & Representation Geometry"
       controls={
         <div className="seg-group">

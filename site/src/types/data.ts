@@ -136,14 +136,103 @@ export interface Act2SamplesData {
   samples: Act2Sample[];
 }
 
+export interface InjectionBalance {
+  hShare: number;
+  x0Share: number;
+  gammaMean?: number;
+  gammaMax?: number;
+  gammaMin?: number;
+  gammaAttnMean?: number;
+  gammaMlpMean?: number;
+}
+
+export interface Act1FiltersData {
+  cnnStemRgb?: number[][][][];
+  cnnLoopDw5x5?: number[][][];
+  cnnInjectionBalance?: InjectionBalance;
+  vitPatchRgb?: number[][][][];
+  vitInjectionBalance?: InjectionBalance;
+}
+
+export interface LoopingTransitions {
+  wrongToRight: number;
+  rightToWrong: number;
+  stayedRight: number;
+  stayedWrong: number;
+}
+
+export interface LoopingMoreSweep {
+  steps: number[];
+  accuracy: number[];
+  meanConfidence: number[];
+  meanEntropy: number[];
+  flipRate: number[];
+  numVal: number;
+  transitions_1_to_8: LoopingTransitions;
+  transitions_8_to_16: LoopingTransitions;
+  transitions_8_to_24: LoopingTransitions;
+}
+
+export interface MicroscopeSampleMeta {
+  id: string;
+  valIndex: number;
+  imageUrl: string;
+  trueLabel: number;
+  trueClass: string;
+  isFlipCandidate: boolean;
+}
+
+export interface MicroscopeStepMeta {
+  step: number;
+  predIdx: number;
+  predClass: string;
+  entropy: number;
+  top3: { classIdx: number; className: string; prob: number }[];
+}
+
+export interface MicroscopeSampleEntry {
+  energyMaps: number[][][];
+  deltaMaps: number[][][];
+  channelIds: number[];
+  channelsByStep: Record<string, number[][][]>;
+  stepsMeta: MicroscopeStepMeta[];
+  attnReceived?: number[][][];
+  attnGrid8x8?: Record<string, number[][]>;
+  peakPatch?: [number, number];
+  headMapsByStep?: Record<string, number[][][]>;
+}
+
+export interface ModelInternalsRecord {
+  substepNorms: Record<string, number>[];
+  samples: MicroscopeSampleEntry[];
+}
+
+export interface Act1InternalsData {
+  status: string;
+  hardware: string;
+  epochs: number;
+  trainSteps: number;
+  bestValAccs: Record<string, number>;
+  channelSteps: number[];
+  attnSteps: number[];
+  headSteps: number[];
+  filters: Act1FiltersData;
+  loopingMore: Record<string, LoopingMoreSweep>;
+  microscopeMeta: MicroscopeSampleMeta[];
+  models: Record<string, ModelInternalsRecord>;
+}
+
 export interface MetaData {
   act1Status?: string;
   act1Hardware?: string;
   act1Epochs?: number;
   act1AblationsStatus?: string;
+  act1InternalsStatus?: string;
+  act1InternalsHardware?: string;
   act2Status?: string;
   act2Hardware?: string;
   act2OnnxSizesKB?: Record<string, number>;
   act2OnnxParity?: { maxDiffLooped: number; maxDiffNormal: number };
   updatedAt?: string;
 }
+

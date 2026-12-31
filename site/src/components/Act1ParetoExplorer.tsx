@@ -4,14 +4,14 @@ import { FigurePlate } from './Layout';
 
 function colorForModel(m: Act1ModelRecord): string {
   if (m.family === 'Pyramidal ResNet') {
-    return m.kind === 'looped' ? '#197a6e' : '#6ea8a0';
+    return m.kind === 'looped' ? '#1e6f5c' : '#6ea8a0';
   }
   if (m.family === 'Isotropic ViT') {
-    return m.kind === 'looped' ? '#c24d2c' : '#dd967f';
+    return m.kind === 'looped' ? '#c84b31' : '#dd967f';
   }
   if (m.kind === 'shallow') return '#989284';
   if (m.kind === 'deep') return '#525866';
-  return '#1d5fa7';
+  return '#1d4e89';
 }
 
 function shortLabelForModel(m: Act1ModelRecord): string {
@@ -197,7 +197,7 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
   return (
     <FigurePlate
       id="fig-act1-pareto"
-      label="Figure 2"
+      label="Figure 5"
       title="Act 1 Efficiency Frontier: Parameters vs. Compute on Imagenette"
       controls={
         <div className="seg-group" role="group" aria-label="X axis metric">
@@ -275,9 +275,9 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
 
             {/* Connecting family lines between deep & looped */}
             {[
-              ['iso_cnn_deep', 'iso_cnn_looped_1x8', '#1d5fa7'],
-              ['pyr_resnet_normal', 'pyr_resnet_looped', '#197a6e'],
-              ['vit_deep', 'vit_looped', '#c24d2c'],
+              ['iso_cnn_deep', 'iso_cnn_looped_1x8', '#1d4e89'],
+              ['pyr_resnet_normal', 'pyr_resnet_looped', '#1e6f5c'],
+              ['vit_deep', 'vit_looped', '#c84b31'],
             ].map(([aId, bId, col]) => {
               const a = models.find((m) => m.id === aId);
               const b = models.find((m) => m.id === bId);
@@ -367,10 +367,10 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
             })}
           </svg>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
-            <span><span className="legend-dot" style={{ background: '#1d5fa7' }} />Isotropic CNN (Looped)</span>
+            <span><span className="legend-dot" style={{ background: '#1d4e89' }} />Isotropic CNN (Looped)</span>
             <span><span className="legend-dot" style={{ background: '#525866' }} />Isotropic CNN (Deep)</span>
-            <span><span className="legend-dot" style={{ background: '#197a6e' }} />Pyramidal ResNet (Looped)</span>
-            <span><span className="legend-dot" style={{ background: '#c24d2c' }} />Looped ViT</span>
+            <span><span className="legend-dot" style={{ background: '#1e6f5c' }} />Pyramidal ResNet (Looped)</span>
+            <span><span className="legend-dot" style={{ background: '#c84b31' }} />Looped ViT</span>
           </div>
         </div>
 
@@ -378,7 +378,7 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
         {selected && (
           <div
             style={{
-              background: '#faf9f6',
+              background: '#f2eee4',
               border: '1px solid var(--border)',
               borderRadius: 6,
               padding: 14,

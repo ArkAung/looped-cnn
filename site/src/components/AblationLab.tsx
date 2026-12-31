@@ -136,7 +136,7 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
   return (
     <FigurePlate
       id="fig-ablations"
-      label="Figure 4"
+      label="Figure 6"
       title="Ablation Lab: What Actually Breaks When You Loop a CNN?"
       controls={
         <div className="seg-group" role="tablist">
@@ -174,7 +174,7 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
             series={[
               {
                 label: 'LayerNorm2d (Baseline)',
-                color: '#1d5fa7',
+                color: '#1d4e89',
                 xs: base.dynamics.steps,
                 ys: base.dynamics.stepAccuracies.map((v) => v * 100),
               },
@@ -194,7 +194,7 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
             series={[
               {
                 label: 'LayerNorm2d (Baseline)',
-                color: '#1d5fa7',
+                color: '#1d4e89',
                 xs: base.dynamics.steps,
                 ys: base.dynamics.actStds,
               },
@@ -220,13 +220,13 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
             series={[
               {
                 label: 'With Input Injection (x₀)',
-                color: '#1d5fa7',
+                color: '#1d4e89',
                 xs: base.dynamics.steps,
                 ys: base.dynamics.stepAccuracies.map((v) => v * 100),
               },
               {
                 label: 'No Input Injection',
-                color: '#b87a14',
+                color: '#b37416',
                 xs: noInj.dynamics.steps,
                 ys: noInj.dynamics.stepAccuracies.map((v) => v * 100),
                 dashed: true,
@@ -240,13 +240,13 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
             series={[
               {
                 label: 'With Input Injection (x₀)',
-                color: '#1d5fa7',
+                color: '#1d4e89',
                 xs: base.dynamics.steps,
                 ys: base.dynamics.relResiduals,
               },
               {
                 label: 'No Input Injection',
-                color: '#b87a14',
+                color: '#b37416',
                 xs: noInj.dynamics.steps,
                 ys: noInj.dynamics.relResiduals,
                 dashed: true,
@@ -266,7 +266,7 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
             series={[
               {
                 label: 'Progressive Loss (Baseline)',
-                color: '#1d5fa7',
+                color: '#1d4e89',
                 xs: base.dynamics.steps,
                 ys: base.dynamics.stepAccuracies.map((v) => v * 100),
               },
@@ -285,7 +285,7 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
                 ? [
                     {
                       label: 'With Learned Step Embed',
-                      color: '#c24d2c',
+                      color: '#c84b31',
                       xs: stepEmb.dynamics.steps,
                       ys: stepEmb.dynamics.stepAccuracies.map((v) => v * 100),
                     },

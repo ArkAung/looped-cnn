@@ -136,7 +136,7 @@ export const InteractiveUnroller: React.FC = () => {
                   <path
                     d={`M 48 76 L 48 34 L ${railEndX} 34`}
                     fill="none"
-                    stroke="#197a6e"
+                    stroke="#1e6f5c"
                     strokeWidth={1.6}
                     strokeDasharray="4 3"
                   />
@@ -145,7 +145,7 @@ export const InteractiveUnroller: React.FC = () => {
                     y={24}
                     fontSize={10.5}
                     fontWeight={600}
-                    fill="#197a6e"
+                    fill="#1e6f5c"
                   >
                     x₀ recall rail (prevents representation drift)
                   </text>
@@ -159,19 +159,19 @@ export const InteractiveUnroller: React.FC = () => {
                 <path
                   d="M 332 105 C 378 105, 378 176, 275 176 C 172 176, 172 105, 212 105"
                   fill="none"
-                  stroke="#1d5fa7"
+                  stroke="#1d4e89"
                   strokeWidth={2}
                 />
-                <polygon points="212,101 220,105 212,109" fill="#1d5fa7" />
-                <rect x={218} y={162} width={114} height={24} rx={12} fill="#edf3fb" stroke="#1d5fa7" />
-                <text x={275} y={178} textAnchor="middle" fontSize={11} fontWeight={600} fill="#1d5fa7">
+                <polygon points="212,101 220,105 212,109" fill="#1d4e89" />
+                <rect x={218} y={162} width={114} height={24} rx={12} fill="#edf3fb" stroke="#1d4e89" />
+                <text x={275} y={178} textAnchor="middle" fontSize={11} fontWeight={600} fill="#1d4e89">
                   repeat T = {effectiveSteps}×
                 </text>
 
                 {inputInjection && (
                   <>
-                    <line x1={275} y1={34} x2={275} y2={66} stroke="#197a6e" strokeWidth={1.6} strokeDasharray="4 3" />
-                    <polygon points="271,66 275,74 279,66" fill="#197a6e" />
+                    <line x1={275} y1={34} x2={275} y2={66} stroke="#1e6f5c" strokeWidth={1.6} strokeDasharray="4 3" />
+                    <polygon points="271,66 275,74 279,66" fill="#1e6f5c" />
                   </>
                 )}
 
@@ -181,7 +181,7 @@ export const InteractiveUnroller: React.FC = () => {
                   width={112}
                   height={62}
                   rx={8}
-                  fill="#1d5fa7"
+                  fill="#1d4e89"
                   stroke="#13457b"
                   strokeWidth={1.5}
                 />
@@ -212,7 +212,7 @@ export const InteractiveUnroller: React.FC = () => {
                           y1={34}
                           x2={x + bw / 2}
                           y2={74}
-                          stroke="#197a6e"
+                          stroke="#1e6f5c"
                           strokeWidth={1.2}
                           strokeDasharray="3 3"
                         />
@@ -316,7 +316,7 @@ export const InteractiveUnroller: React.FC = () => {
               const intensity = inField ? 1 - dist / (rfRadius + 1.5) : 0;
               let bg = '#ffffff';
               if (isTarget) {
-                bg = '#c24d2c';
+                bg = '#c84b31';
               } else if (inField) {
                 bg =
                   mode === 'looped'

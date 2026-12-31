@@ -251,7 +251,7 @@ export const LiveMazePlayground: React.FC = () => {
           }
 
           if (isStart) {
-            ctx.fillStyle = '#197a6e';
+            ctx.fillStyle = '#1e6f5c';
             ctx.fillRect(c * cell, r * cell, Math.ceil(cell), Math.ceil(cell));
           } else if (isGoal) {
             ctx.fillStyle = '#d9381e';
@@ -344,7 +344,7 @@ export const LiveMazePlayground: React.FC = () => {
   return (
     <FigurePlate
       id="fig-live-maze"
-      label="Figure 7 · Live In-Browser ONNX"
+      label="Figure 9 · Live In-Browser ONNX"
       title="Interactive Maze Playground: Real Trained Weights Running in Your Browser"
       controls={
         <>
@@ -380,7 +380,7 @@ export const LiveMazePlayground: React.FC = () => {
       caption={
         <>
           <strong>Real neural network inference via <code>onnxruntime-web</code> (WASM).</strong>{' '}
-          Draw or erase walls on the left maze, move <span style={{ color: '#197a6e', fontWeight: 600 }}>Start</span> or{' '}
+          Draw or erase walls on the left maze, move <span style={{ color: '#1e6f5c', fontWeight: 600 }}>Start</span> or{' '}
           <span style={{ color: '#d9381e', fontWeight: 600 }}>Goal</span>, and click <strong>Solve Live</strong>.
           Faint dots mark the true BFS shortest path. Switch to <strong>Latent Delta</strong> to watch
           the wave of state updates <code>‖hₜ − hₜ₋₁‖</code> travel down corridors in real time!
@@ -394,7 +394,7 @@ export const LiveMazePlayground: React.FC = () => {
     >
       {ortStatus === 'error' && (
         <div style={{ padding: 12, marginBottom: 12, borderRadius: 6, background: '#fef3f2', border: '1px solid #fecdca', color: '#b42318', fontSize: 12.5 }}>
-          ONNX Runtime failed to load: <code>{ortError}</code>. You can still inspect the precomputed rollouts in Figure 6 above.
+          ONNX Runtime failed to load: <code>{ortError}</code>. You can still inspect the precomputed rollouts in Figure 8 above.
         </div>
       )}
 
@@ -442,11 +442,11 @@ export const LiveMazePlayground: React.FC = () => {
       <div className="grid-2" style={{ alignItems: 'start' }}>
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <strong style={{ fontSize: 13, color: '#1d5fa7' }}>
+            <strong style={{ fontSize: 13, color: '#1d4e89' }}>
               Looped Recall CNN (t = {currentStep} / {result?.probsByStep.length ?? maxSteps})
             </strong>
             {loopExact !== null && (
-              <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: loopExact ? 'rgba(25,122,110,0.12)' : 'rgba(82,88,102,0.1)', color: loopExact ? '#197a6e' : '#525866' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: loopExact ? 'rgba(25,122,110,0.12)' : 'rgba(82,88,102,0.1)', color: loopExact ? '#1e6f5c' : '#525866' }}>
                 {loopExact ? 'Exact Match ✓' : maze.pathLen === 0 ? 'Unsolvable' : 'Refining / Partial'}
               </span>
             )}
@@ -460,7 +460,7 @@ export const LiveMazePlayground: React.FC = () => {
               maxWidth: 420,
               aspectRatio: '1 / 1',
               borderRadius: 6,
-              border: '1.5px solid #1d5fa7',
+              border: '1.5px solid #1d4e89',
               cursor: 'crosshair',
               touchAction: 'none',
               display: 'block',
@@ -483,7 +483,7 @@ export const LiveMazePlayground: React.FC = () => {
               Deep Normal CNN (Fixed depth)
             </strong>
             {normExact !== null && (
-              <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: normExact ? 'rgba(25,122,110,0.12)' : 'rgba(180,35,24,0.1)', color: normExact ? '#197a6e' : '#b42318' }}>
+              <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 999, background: normExact ? 'rgba(25,122,110,0.12)' : 'rgba(180,35,24,0.1)', color: normExact ? '#1e6f5c' : '#b42318' }}>
                 {normExact ? 'Exact Match ✓' : maze.pathLen === 0 ? 'Unsolvable' : 'Missed Cells'}
               </span>
             )}
@@ -510,7 +510,7 @@ export const LiveMazePlayground: React.FC = () => {
           marginTop: 16,
           padding: 12,
           borderRadius: 6,
-          background: '#faf9f6',
+          background: '#f2eee4',
           border: '1px solid var(--border)',
           display: 'flex',
           flexWrap: 'wrap',
@@ -590,8 +590,8 @@ export const LiveMazePlayground: React.FC = () => {
                 const cy = 32 - (result.residuals[stepIdx] / maxR) * 26;
                 return (
                   <>
-                    <path d={pts} fill="none" stroke="#1d5fa7" strokeWidth={1.6} />
-                    <circle cx={cx} cy={cy} r={3} fill="#c24d2c" />
+                    <path d={pts} fill="none" stroke="#1d4e89" strokeWidth={1.6} />
+                    <circle cx={cx} cy={cy} r={3} fill="#c84b31" />
                   </>
                 );
               })()}
