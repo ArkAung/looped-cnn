@@ -14,6 +14,101 @@ function colorForModel(m: Act1ModelRecord): string {
   return '#1d5fa7';
 }
 
+function shortLabelForModel(m: Act1ModelRecord): string {
+  switch (m.id) {
+    case 'iso_cnn_shallow':
+      return 'Shallow CNN';
+    case 'iso_cnn_deep':
+      return 'Deep CNN (8×)';
+    case 'iso_cnn_looped_1x8':
+      return 'Looped CNN (1×8)';
+    case 'iso_cnn_looped_2x4':
+      return 'Looped Cell (2×4)';
+    case 'pyr_resnet_normal':
+      return 'ResNet (Normal)';
+    case 'pyr_resnet_looped':
+      return 'Looped ResNet';
+    case 'vit_deep':
+      return 'Deep ViT (8×)';
+    case 'vit_looped':
+      return 'Looped ViT (1×8)';
+    default:
+      return m.label.replace('Isotropic ', '').replace('Pyramidal ', '');
+  }
+}
+
+interface PlacedLabel {
+  id: string;
+  text: string;
+  px: number;
+  py: number;
+  lx: number;
+  ly: number;
+  boxW: number;
+  boxH: number;
+  anchor: 'start' | 'end';
+}
+
+function relaxLabels(
+  items: Omit<PlacedLabel, 'lx' | 'ly'>[],
+  bounds: { left: number; right: number; top: number; bottom: number }
+): PlacedLabel[] {
+  const placed: PlacedLabel[] = items.map((it) => {
+    const placeLeft = it.anchor === 'end';
+    const rawX = placeLeft ? it.px - 11 : it.px + 11;
+    // Clamp horizontal box cleanly inside plot bounds
+    let lx = rawX;
+    if (it.anchor === 'start' && lx + it.boxW > bounds.right) {
+      lx = bounds.right - it.boxW;
+    } else if (it.anchor === 'end' && lx - it.boxW < bounds.left) {
+      lx = bounds.left + it.boxW;
+    }
+    return {
+      ...it,
+      lx,
+      ly: Math.max(bounds.top + it.boxH / 2, Math.min(bounds.bottom - it.boxH / 2, it.py + 3.5)),
+    };
+  });
+
+  const getBox = (p: PlacedLabel) => ({
+    x0: p.anchor === 'start' ? p.lx : p.lx - p.boxW,
+    x1: p.anchor === 'start' ? p.lx + p.boxW : p.lx,
+    y0: p.ly - p.boxH / 2 - 2,
+    y1: p.ly + p.boxH / 2 + 2,
+  });
+
+  // Deterministic iterative vertical repulsion to eliminate overlapping labels
+  for (let iter = 0; iter < 40; iter++) {
+    let moved = false;
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        const ba = getBox(a);
+        const bb = getBox(b);
+        const overlapX = Math.min(ba.x1, bb.x1) - Math.max(ba.x0, bb.x0);
+        const overlapY = Math.min(ba.y1, bb.y1) - Math.max(ba.y0, bb.y0);
+        if (overlapX > -4 && overlapY > 0) {
+          const push = overlapY / 2 + 0.8;
+          if (a.ly <= b.ly) {
+            a.ly -= push;
+            b.ly += push;
+          } else {
+            a.ly += push;
+            b.ly -= push;
+          }
+          a.ly = Math.max(bounds.top + a.boxH / 2, Math.min(bounds.bottom - a.boxH / 2, a.ly));
+          b.ly = Math.max(bounds.top + b.boxH / 2, Math.min(bounds.bottom - b.boxH / 2, b.ly));
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+
+  return placed;
+}
+
 export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> = ({ data }) => {
   const [xAxis, setXAxis] = useState<'params' | 'flops'>('params');
   const [selectedId, setSelectedId] = useState<string>('iso_cnn_looped_1x8');
@@ -24,32 +119,72 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
     [models, selectedId]
   );
 
+  const w = 600;
+  const h = 340;
+  const pad = { l: 58, r: 28, t: 26, b: 48 };
+  const iw = w - pad.l - pad.r;
+  const ih = h - pad.t - pad.b;
+
+  const { xMin, xMax, yMin, yMax, sx, sy, placedLabels } = useMemo(() => {
+    if (!models.length) {
+      return {
+        xMin: 0,
+        xMax: 1,
+        yMin: 0,
+        yMax: 100,
+        sx: (_v: number) => pad.l,
+        sy: (_v: number) => pad.t,
+        placedLabels: [] as PlacedLabel[],
+      };
+    }
+    const xVals = models.map((m) => (xAxis === 'params' ? m.params / 1e6 : m.flops / 1e9));
+    const yVals = models.map((m) => m.bestValAcc * 100);
+    const xLo = Math.max(0, Math.min(...xVals) * 0.78);
+    const xHi = Math.max(...xVals) * 1.14;
+    const yLo = Math.max(0, Math.floor((Math.min(...yVals) - 4) / 5) * 5);
+    const yHi = Math.min(100, Math.ceil((Math.max(...yVals) + 4) / 5) * 5);
+
+    const scaleX = (v: number) => pad.l + ((v - xLo) / Math.max(xHi - xLo, 1e-6)) * iw;
+    const scaleY = (v: number) => pad.t + ih - ((v - yLo) / Math.max(yHi - yLo, 1e-6)) * ih;
+
+    const raw = models.map((m) => {
+      const text = shortLabelForModel(m);
+      const px = scaleX(xAxis === 'params' ? m.params / 1e6 : m.flops / 1e9);
+      const py = scaleY(m.bestValAcc * 100);
+      const anchor: 'start' | 'end' = px > w - pad.r - 125 ? 'end' : 'start';
+      return {
+        id: m.id,
+        text,
+        px,
+        py,
+        boxW: text.length * 5.7 + 8,
+        boxH: 14,
+        anchor,
+      };
+    });
+
+    const relaxed = relaxLabels(raw, {
+      left: pad.l + 4,
+      right: w - pad.r - 4,
+      top: pad.t + 6,
+      bottom: h - pad.b - 6,
+    });
+
+    return { xMin: xLo, xMax: xHi, yMin: yLo, yMax: yHi, sx: scaleX, sy: scaleY, placedLabels: relaxed };
+  }, [models, xAxis]);
+
   if (!data || models.length === 0) {
     return null;
   }
 
-  const w = 580;
-  const h = 320;
-  const pad = { l: 56, r: 24, t: 24, b: 46 };
-  const iw = w - pad.l - pad.r;
-  const ih = h - pad.t - pad.b;
-
-  const xVals = models.map((m) => (xAxis === 'params' ? m.params / 1e6 : m.flops / 1e9));
-  const yVals = models.map((m) => m.bestValAcc * 100);
-  const xMin = Math.max(0, Math.min(...xVals) * 0.8);
-  const xMax = Math.max(...xVals) * 1.12;
-  const yMin = Math.max(0, Math.floor((Math.min(...yVals) - 4) / 5) * 5);
-  const yMax = Math.min(100, Math.ceil((Math.max(...yVals) + 3) / 5) * 5);
-
-  const sx = (v: number) => pad.l + ((v - xMin) / Math.max(xMax - xMin, 1e-6)) * iw;
-  const sy = (v: number) => pad.t + ih - ((v - yMin) / Math.max(yMax - yMin, 1e-6)) * ih;
-
   // Mini training curve for selected model
   const hist = selected?.history ?? [];
-  const cw = 320;
-  const ch = 155;
-  const cp = { l: 36, r: 12, t: 12, b: 28 };
+  const cw = 330;
+  const ch = 165;
+  const cp = { l: 40, r: 14, t: 14, b: 34 };
   const maxEp = Math.max(1, ...hist.map((p) => p.epoch));
+  const midEp = Math.max(1, Math.round((1 + maxEp) / 2));
+  const epTicks = maxEp <= 2 ? [1, maxEp] : [1, midEp, maxEp];
   const csx = (ep: number) => cp.l + ((ep - 1) / Math.max(maxEp - 1, 1)) * (cw - cp.l - cp.r);
   const csy = (acc: number) => cp.t + (ch - cp.t - cp.b) * (1 - acc);
 
@@ -103,7 +238,7 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
               return (
                 <g key={`yg-${i}`}>
                   <line x1={pad.l} y1={y} x2={w - pad.r} y2={y} stroke="#ebe9e3" />
-                  <text x={pad.l - 8} y={y + 4} textAnchor="end" fontSize={10.5} fill="#74726b">
+                  <text x={pad.l - 8} y={y + 3.5} textAnchor="end" fontSize={10} fill="#74726b">
                     {v.toFixed(0)}%
                   </text>
                 </g>
@@ -115,7 +250,7 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
               return (
                 <g key={`xg-${i}`}>
                   <line x1={x} y1={pad.t} x2={x} y2={h - pad.b} stroke="#ebe9e3" />
-                  <text x={x} y={h - pad.b + 16} textAnchor="middle" fontSize={10.5} fill="#74726b">
+                  <text x={x} y={h - pad.b + 16} textAnchor="middle" fontSize={10} fill="#74726b">
                     {v.toFixed(2)}
                   </text>
                 </g>
@@ -123,7 +258,7 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
             })}
 
             {/* Axes labels */}
-            <text x={pad.l + iw / 2} y={h - 8} textAnchor="middle" fontSize={11.5} fontWeight={600} fill="#4a4945">
+            <text x={pad.l + iw / 2} y={h - 9} textAnchor="middle" fontSize={11.5} fontWeight={600} fill="#4a4945">
               {xAxis === 'params' ? 'Trainable Parameters (Millions)' : 'Forward-Pass FLOPs (Billions, 128×128)'}
             </text>
             <text
@@ -159,7 +294,7 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
                   stroke={col}
                   strokeWidth={1.5}
                   strokeDasharray="4 3"
-                  opacity={0.55}
+                  opacity={0.5}
                 />
               );
             })}
@@ -188,21 +323,50 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
                     stroke={isSel ? '#111' : '#fff'}
                     strokeWidth={isSel ? 2 : 1.5}
                   />
+                </g>
+              );
+            })}
+
+            {/* Collision-relaxed labels with white halo and leader lines */}
+            {placedLabels.map((lbl) => {
+              const isSel = selected?.id === lbl.id;
+              const dist = Math.hypot(lbl.lx - lbl.px, lbl.ly - 3.5 - lbl.py);
+              const showLeader = dist > 16;
+              return (
+                <g
+                  key={`lbl-${lbl.id}`}
+                  onClick={() => setSelectedId(lbl.id)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  {showLeader && (
+                    <line
+                      x1={lbl.px}
+                      y1={lbl.py}
+                      x2={lbl.anchor === 'start' ? lbl.lx - 2 : lbl.lx + 2}
+                      y2={lbl.ly - 3}
+                      stroke="#b9b6ae"
+                      strokeWidth={1}
+                    />
+                  )}
                   <text
-                    x={cx + (cx > w - 150 ? -10 : 10)}
-                    y={cy + 3.5}
-                    textAnchor={cx > w - 150 ? 'end' : 'start'}
+                    x={lbl.lx}
+                    y={lbl.ly}
+                    textAnchor={lbl.anchor}
                     fontSize={10}
                     fontWeight={isSel ? 700 : 500}
                     fill={isSel ? '#111' : '#4a4945'}
+                    paintOrder="stroke"
+                    stroke="#ffffff"
+                    strokeWidth={3.8}
+                    strokeLinejoin="round"
                   >
-                    {m.label.replace('Isotropic ', '').replace('Pyramidal ', '')}
+                    {lbl.text}
                   </text>
                 </g>
               );
             })}
           </svg>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 18px', fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
             <span><span className="legend-dot" style={{ background: '#1d5fa7' }} />Isotropic CNN (Looped)</span>
             <span><span className="legend-dot" style={{ background: '#525866' }} />Isotropic CNN (Deep)</span>
             <span><span className="legend-dot" style={{ background: '#197a6e' }} />Pyramidal ResNet (Looped)</span>
@@ -253,15 +417,20 @@ export const Act1ParetoExplorer: React.FC<{ data: Act1BenchmarksData | null }> =
               {[0, 0.25, 0.5, 0.75, 1.0].map((v) => (
                 <g key={v}>
                   <line x1={cp.l} y1={csy(v)} x2={cw - cp.r} y2={csy(v)} stroke="#f0eee8" />
-                  <text x={cp.l - 5} y={csy(v) + 3} textAnchor="end" fontSize={9} fill="#74726b">
+                  <text x={cp.l - 6} y={csy(v) + 3} textAnchor="end" fontSize={9} fill="#74726b">
                     {(v * 100).toFixed(0)}%
                   </text>
                 </g>
               ))}
+              {epTicks.map((ep) => (
+                <text key={ep} x={csx(ep)} y={ch - cp.b + 13} textAnchor="middle" fontSize={9} fill="#74726b">
+                  {ep}
+                </text>
+              ))}
               <path d={trPath} fill="none" stroke={colorForModel(selected)} strokeWidth={1.4} strokeDasharray="3 2" opacity={0.6} />
               <path d={valPath} fill="none" stroke={colorForModel(selected)} strokeWidth={2} />
-              <text x={cp.l + (cw - cp.l - cp.r) / 2} y={ch - 6} textAnchor="middle" fontSize={9.5} fill="#74726b">
-                Epoch (1 → {maxEp})
+              <text x={cp.l + (cw - cp.l - cp.r) / 2} y={ch - 6} textAnchor="middle" fontSize={9.5} fill="#4a4945">
+                Epoch
               </text>
             </svg>
           </div>

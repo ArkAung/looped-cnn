@@ -11,9 +11,9 @@ const MiniLineChart: React.FC<{
   yUnit?: string;
   refX?: number;
 }> = ({ title, yLabel, series, yUnit = '', refX }) => {
-  const w = 440;
-  const h = 235;
-  const pad = { l: 48, r: 16, t: 22, b: 38 };
+  const w = 450;
+  const h = 248;
+  const pad = { l: 58, r: 18, t: 30, b: 40 };
   const iw = w - pad.l - pad.r;
   const ih = h - pad.t - pad.b;
 
@@ -40,7 +40,7 @@ const MiniLineChart: React.FC<{
           return (
             <g key={f}>
               <line x1={pad.l} y1={y} x2={w - pad.r} y2={y} stroke="#ebe9e3" />
-              <text x={pad.l - 6} y={y + 3.5} textAnchor="end" fontSize={10} fill="#74726b">
+              <text x={pad.l - 8} y={y + 3.5} textAnchor="end" fontSize={10} fill="#74726b">
                 {yUnit === '%' ? `${v.toFixed(0)}%` : v.toFixed(2)}
               </text>
             </g>
@@ -58,8 +58,18 @@ const MiniLineChart: React.FC<{
         {refX !== undefined && refX <= xMax && (
           <g>
             <line x1={sx(refX)} y1={pad.t} x2={sx(refX)} y2={h - pad.b} stroke="#989284" strokeDasharray="4 3" />
-            <text x={sx(refX) + 4} y={pad.t + 10} fontSize={9.5} fill="#74726b">
-              T_train={refX}
+            <text
+              x={sx(refX)}
+              y={pad.t - 9}
+              textAnchor="middle"
+              fontSize={9.5}
+              fontWeight={600}
+              fill="#74726b"
+              paintOrder="stroke"
+              stroke="#fcfcfa"
+              strokeWidth={3}
+            >
+              T = {refX} (train)
             </text>
           </g>
         )}
@@ -86,12 +96,12 @@ const MiniLineChart: React.FC<{
           Loop Iteration t
         </text>
         <text
-          x={13}
+          x={14}
           y={pad.t + ih / 2}
           textAnchor="middle"
           fontSize={10.5}
           fill="#4a4945"
-          transform={`rotate(-90 13 ${pad.t + ih / 2})`}
+          transform={`rotate(-90 14 ${pad.t + ih / 2})`}
         >
           {yLabel}
         </text>
@@ -148,9 +158,9 @@ export const AblationLab: React.FC<{ data: Act1AblationsData | null }> = ({ data
           {tab === 'norm' &&
             'Shared BatchNorm2d keeps one running mean and variance across every loop iteration, so the statistics measured on step 1 do not match the features produced on step 8.'}
           {tab === 'injection' &&
-            'Without feeding the initial stem features x₀ back into each loop, repeated residual updates lose direct access to early visual details. That effect tends to grow when you run past T_train = 8.'}
+            'Without feeding the initial stem features x₀ back into each loop, repeated residual updates lose direct access to early visual details. That effect tends to grow past 8 training steps.'}
           {tab === 'supervision' &&
-            'When the loss is applied only to the final step, intermediate iterations are never trained to produce useful predictions, so early exits stay poor. Learned step embeddings tell the block which iteration it is on, which can help within the training range while complicating extrapolation past T_train.'}
+            'When the loss is applied only to the final step, intermediate iterations are never trained to produce useful predictions, so early exits stay poor. Learned step embeddings tell the block which iteration it is on, which can help within the training range while complicating extrapolation past T = 8.'}
         </>
       }
     >

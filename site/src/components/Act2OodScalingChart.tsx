@@ -36,14 +36,29 @@ export const Act2OodScalingChart: React.FC<{
 
   if (!data || !sizes.length) return null;
 
-  const w = 560;
-  const h = 290;
-  const pad = { l: 52, r: 22, t: 22, b: 42 };
+  const w = 580;
+  const h = 305;
+  const pad = { l: 58, r: 24, t: 34, b: 44 };
   const iw = w - pad.l - pad.r;
   const ih = h - pad.t - pad.b;
   const maxT = Math.max(...data.evalLoopBudgets, data.trainSteps);
   const sx = (t: number) => pad.l + ((t - 1) / Math.max(maxT - 1, 1)) * iw;
   const sy = (v: number) => pad.t + ih * (1 - v);
+
+  // Filter X tick labels so adjacent labels always have at least 32px clearance
+  const labeledXTicks: number[] = [];
+  for (const t of data.evalLoopBudgets) {
+    if (labeledXTicks.length === 0 || sx(t) - sx(labeledXTicks[labeledXTicks.length - 1]) >= 32) {
+      labeledXTicks.push(t);
+    }
+  }
+  const lastBudget = data.evalLoopBudgets[data.evalLoopBudgets.length - 1];
+  if (lastBudget !== undefined && !labeledXTicks.includes(lastBudget)) {
+    if (labeledXTicks.length > 0 && sx(lastBudget) - sx(labeledXTicks[labeledXTicks.length - 1]) < 26) {
+      labeledXTicks.pop();
+    }
+    labeledXTicks.push(lastBudget);
+  }
 
   // Small multiples overview bar across all grid sizes (at best budget per model)
   const renderMazeMini = (modelId: string, title: string) => {
@@ -132,12 +147,12 @@ export const Act2OodScalingChart: React.FC<{
       }
       caption={
         <>
-          <strong>Trained only on 9×9 and 13×13 mazes with T_train = {data.trainSteps}.</strong>{' '}
+          <strong>Trained only on 9×9 and 13×13 mazes with {data.trainSteps} training steps.</strong>{' '}
           Grid sizes marked <code>ID</code> match the training sizes; sizes marked <code>OOD</code>{' '}
           (out of distribution) are larger than any maze the models saw during training. The
           fixed-depth CNN always executes the same number of layers, so it appears as a flat dashed
-          reference line. A looped model can run extra iterations at test time (<code>T_test</code>
-          ), giving signals more passes to travel along winding corridors.
+          reference line. A looped model can run extra iterations at test time (<code>T</code>),
+          giving signals more passes to travel along winding corridors.
         </>
       }
     >
@@ -148,19 +163,20 @@ export const Act2OodScalingChart: React.FC<{
             {[0, 0.2, 0.4, 0.6, 0.8, 1.0].map((v) => (
               <g key={v}>
                 <line x1={pad.l} y1={sy(v)} x2={w - pad.r} y2={sy(v)} stroke="#ebe9e3" />
-                <text x={pad.l - 8} y={sy(v) + 3.5} textAnchor="end" fontSize={10.5} fill="#74726b">
+                <text x={pad.l - 8} y={sy(v) + 3.5} textAnchor="end" fontSize={10} fill="#74726b">
                   {(v * 100).toFixed(0)}%
                 </text>
               </g>
             ))}
-            {/* X ticks */}
+            {/* X gridlines (all budgets) */}
             {data.evalLoopBudgets.map((t) => (
-              <g key={t}>
-                <line x1={sx(t)} y1={pad.t} x2={sx(t)} y2={h - pad.b} stroke="#f3f1ec" />
-                <text x={sx(t)} y={h - pad.b + 15} textAnchor="middle" fontSize={10} fill="#74726b">
-                  {t}
-                </text>
-              </g>
+              <line key={`xg-${t}`} x1={sx(t)} y1={pad.t} x2={sx(t)} y2={h - pad.b} stroke="#f3f1ec" />
+            ))}
+            {/* X tick labels (spaced cleanly >= 32px) */}
+            {labeledXTicks.map((t) => (
+              <text key={`xt-${t}`} x={sx(t)} y={h - pad.b + 15} textAnchor="middle" fontSize={10} fill="#74726b">
+                {t}
+              </text>
             ))}
 
             {/* Shaded extrapolation zone */}
@@ -181,7 +197,7 @@ export const Act2OodScalingChart: React.FC<{
               strokeDasharray="4 3"
               opacity={0.65}
             />
-            <text x={sx(data.trainSteps) + 5} y={pad.t + 12} fontSize={9.5} fontWeight={600} fill="#1d5fa7">
+            <text x={sx(data.trainSteps) + 4} y={18} fontSize={9.5} fontWeight={600} fill="#1d5fa7">
               Test-time extrapolation (T &gt; {data.trainSteps})
             </text>
 
@@ -190,7 +206,9 @@ export const Act2OodScalingChart: React.FC<{
               if (!m.entry) return null;
               const pts = m.entry.results;
               if (!m.isLooped && pts.length === 1) {
-                const y = sy(pts[0][metric]);
+                const val = pts[0][metric];
+                const y = sy(val);
+                const labelY = val > 0.85 ? y + 14 : y - 7;
                 return (
                   <g key={m.id}>
                     <line
@@ -202,8 +220,19 @@ export const Act2OodScalingChart: React.FC<{
                       strokeWidth={2}
                       strokeDasharray="6 4"
                     />
-                    <text x={w - pad.r - 4} y={y - 6} textAnchor="end" fontSize={10} fill={m.color} fontWeight={600}>
-                      Fixed depth {data.trainSteps} ({(pts[0][metric] * 100).toFixed(1)}%)
+                    <text
+                      x={w - pad.r - 4}
+                      y={labelY}
+                      textAnchor="end"
+                      fontSize={10}
+                      fill={m.color}
+                      fontWeight={600}
+                      paintOrder="stroke"
+                      stroke="#ffffff"
+                      strokeWidth={4}
+                      strokeLinejoin="round"
+                    >
+                      Fixed depth {data.trainSteps} ({(val * 100).toFixed(1)}%)
                     </text>
                   </g>
                 );
@@ -221,17 +250,17 @@ export const Act2OodScalingChart: React.FC<{
               );
             })}
 
-            <text x={pad.l + iw / 2} y={h - 8} textAnchor="middle" fontSize={11} fontWeight={600} fill="#4a4945">
-              Test-Time Loop Budget (T_test)
+            <text x={pad.l + iw / 2} y={h - 9} textAnchor="middle" fontSize={11} fontWeight={600} fill="#4a4945">
+              Test-Time Loop Budget (T)
             </text>
             <text
-              x={14}
+              x={15}
               y={pad.t + ih / 2}
               textAnchor="middle"
               fontSize={11}
               fontWeight={600}
               fill="#4a4945"
-              transform={`rotate(-90 14 ${pad.t + ih / 2})`}
+              transform={`rotate(-90 15 ${pad.t + ih / 2})`}
             >
               {metric === 'exactAcc' ? 'Exact-Match Accuracy (%)' : 'Path Pixel F1 (%)'}
             </text>
@@ -340,7 +369,7 @@ export const Act2OodScalingChart: React.FC<{
             </div>
           </div>
           <div className="grid-3">
-            {renderMazeMini('maze_cnn_normal', 'Deep Normal CNN (16×)')}
+            {renderMazeMini('maze_cnn_normal', `Deep Normal CNN (${data.trainSteps}×)`)}
             {renderMazeMini('maze_cnn_looped', 'Looped Recall CNN')}
             {renderMazeMini('maze_vit_looped', 'Looped ViT')}
           </div>

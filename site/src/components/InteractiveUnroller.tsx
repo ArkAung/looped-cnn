@@ -128,26 +128,30 @@ export const InteractiveUnroller: React.FC = () => {
             <polygon points="120,101 128,105 120,109" fill="#74726b" />
 
             {/* Input injection rail */}
-            {inputInjection && mode !== 'shallow' && (
-              <>
-                <path
-                  d={`M 48 76 L 48 34 L ${mode === 'looped' ? 275 : 420} 34`}
-                  fill="none"
-                  stroke="#197a6e"
-                  strokeWidth={1.6}
-                  strokeDasharray="4 3"
-                />
-                <text
-                  x={110}
-                  y={25}
-                  fontSize={10.5}
-                  fontWeight={600}
-                  fill="#197a6e"
-                >
-                  x₀ recall rail (prevents representation drift)
-                </text>
-              </>
-            )}
+            {inputInjection && mode !== 'shallow' && (() => {
+              const bw = Math.min(44, (300 - 6 * (effectiveSteps - 1)) / effectiveSteps);
+              const railEndX = mode === 'looped' ? 275 : 128 + (effectiveSteps - 1) * (bw + 6) + bw / 2;
+              return (
+                <>
+                  <path
+                    d={`M 48 76 L 48 34 L ${railEndX} 34`}
+                    fill="none"
+                    stroke="#197a6e"
+                    strokeWidth={1.6}
+                    strokeDasharray="4 3"
+                  />
+                  <text
+                    x={60}
+                    y={24}
+                    fontSize={10.5}
+                    fontWeight={600}
+                    fill="#197a6e"
+                  >
+                    x₀ recall rail (prevents representation drift)
+                  </text>
+                </>
+              );
+            })()}
 
             {mode === 'looped' ? (
               <g>

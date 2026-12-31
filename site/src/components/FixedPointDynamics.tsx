@@ -39,9 +39,9 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
     ].filter((s): s is { label: string; color: string; xs: number[]; ys: number[]; dashed: boolean } =>
       Boolean(s && s.ys.length > 1)
     );
-    const w = 360;
-    const h = 185;
-    const pad = { l: 42, r: 12, t: 14, b: 30 };
+    const w = 400;
+    const h = 200;
+    const pad = { l: 58, r: 18, t: 26, b: 38 };
     const allX = series.flatMap((s) => s.xs);
     const allY = series.flatMap((s) => s.ys);
     const xMax = Math.max(8, ...allX);
@@ -49,6 +49,7 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
     const yMax = yRange ? yRange[1] : Math.max(0.2, ...allY) * 1.1;
     const sx = (x: number) => pad.l + ((x - 1) / Math.max(xMax - 1, 1)) * (w - pad.l - pad.r);
     const sy = (y: number) => pad.t + (h - pad.t - pad.b) * (1 - (y - yMin) / Math.max(yMax - yMin, 1e-6));
+    const xTickList = [1, 4, 8, 12, 16].filter((t) => t <= xMax);
 
     return (
       <div style={{ background: '#fcfcfa', border: '1px solid var(--border)', borderRadius: 6, padding: 12 }}>
@@ -59,21 +60,41 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
             return (
               <g key={f}>
                 <line x1={pad.l} y1={sy(v)} x2={w - pad.r} y2={sy(v)} stroke="#ebe9e3" />
-                <text x={pad.l - 5} y={sy(v) + 3} textAnchor="end" fontSize={9.5} fill="#74726b">
+                <text x={pad.l - 8} y={sy(v) + 3.5} textAnchor="end" fontSize={9.5} fill="#74726b">
                   {v.toFixed(2)}
                 </text>
               </g>
             );
           })}
+          {xTickList.map((t) => (
+            <g key={t}>
+              <line x1={sx(t)} y1={pad.t} x2={sx(t)} y2={h - pad.b} stroke="#f0eee8" />
+              <text x={sx(t)} y={h - pad.b + 14} textAnchor="middle" fontSize={9.5} fill="#74726b">
+                {t}
+              </text>
+            </g>
+          ))}
           {data.defaultSteps <= xMax && (
-            <line
-              x1={sx(data.defaultSteps)}
-              y1={pad.t}
-              x2={sx(data.defaultSteps)}
-              y2={h - pad.b}
-              stroke="#989284"
-              strokeDasharray="3 3"
-            />
+            <g>
+              <line
+                x1={sx(data.defaultSteps)}
+                y1={pad.t}
+                x2={sx(data.defaultSteps)}
+                y2={h - pad.b}
+                stroke="#989284"
+                strokeDasharray="3 3"
+              />
+              <text
+                x={sx(data.defaultSteps)}
+                y={pad.t - 8}
+                textAnchor="middle"
+                fontSize={9}
+                fontWeight={600}
+                fill="#74726b"
+              >
+                t = {data.defaultSteps} (train)
+              </text>
+            </g>
           )}
           {series.map((s) => (
             <path
@@ -85,10 +106,10 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
               strokeDasharray={s.dashed ? '4 3' : undefined}
             />
           ))}
-          <text x={pad.l + (w - pad.l - pad.r) / 2} y={h - 6} textAnchor="middle" fontSize={9.5} fill="#4a4945">
+          <text x={pad.l + (w - pad.l - pad.r) / 2} y={h - 5} textAnchor="middle" fontSize={10} fill="#4a4945">
             Step t
           </text>
-          <text x={11} y={pad.t + (h - pad.t - pad.b) / 2} textAnchor="middle" fontSize={9.5} fill="#4a4945" transform={`rotate(-90 11 ${pad.t + (h - pad.t - pad.b) / 2})`}>
+          <text x={14} y={pad.t + (h - pad.t - pad.b) / 2} textAnchor="middle" fontSize={10} fill="#4a4945" transform={`rotate(-90 14 ${pad.t + (h - pad.t - pad.b) / 2})`}>
             {yLabel}
           </text>
         </svg>
@@ -145,15 +166,15 @@ export const FixedPointDynamics: React.FC<{ data: Act1BenchmarksData | null }> =
     >
       <div className="grid-aside">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {plotCurve('Relative State Delta (Lower = Closer to Fixed Point)', 'Δh / ||h||', (m) => ({
+          {plotCurve('Relative State Delta (Lower = Closer to Fixed Point)', 'Δh / ‖h‖', (m) => ({
             xs: m.dynamics.steps,
             ys: m.dynamics.relResiduals,
           }))}
           {plotCurve(
             'Cosine Similarity to Final Representation',
-            'cos(h_t, h_T)',
+            'cos(hₜ, h_T)',
             (m) => ({ xs: m.dynamics.steps, ys: m.dynamics.cosToFinal }),
-            [0, 1.05]
+            [0, 1.0]
           )}
         </div>
 
