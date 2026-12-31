@@ -45,17 +45,27 @@ class ConvNeXtLoopBlock(nn.Module):
         mlp_ratio: float = 3.0,
         norm_type: str = "ln",
         use_input_injection: bool = True,
+        pre_norm_inject: bool = False,
         layer_scale_init: float = 1e-2,
     ) -> None:
         super().__init__()
         self.use_input_injection = use_input_injection
+        self.pre_norm_inject = pre_norm_inject
         self.norm_type = norm_type
 
         if use_input_injection:
             # Lightweight gated projection to inject initial stem features x0 back into h
             self.inject = nn.Conv2d(dim * 2, dim, kernel_size=1)
+            if pre_norm_inject:
+                self.inj_norm_h = LayerNorm2d(dim)
+                self.inj_norm_x0 = LayerNorm2d(dim)
+            else:
+                self.inj_norm_h = None
+                self.inj_norm_x0 = None
         else:
             self.inject = None
+            self.inj_norm_h = None
+            self.inj_norm_x0 = None
 
         padding = kernel_size // 2
         self.dwconv = nn.Conv2d(dim, dim, kernel_size=kernel_size, padding=padding, groups=dim)
@@ -77,7 +87,9 @@ class ConvNeXtLoopBlock(nn.Module):
         x = h
         n_in = float(h.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         if self.use_input_injection and x0 is not None and self.inject is not None:
-            x = self.inject(torch.cat([h, x0], dim=1))
+            h_cat = self.inj_norm_h(h) if self.inj_norm_h is not None else h
+            x0_cat = self.inj_norm_x0(x0) if self.inj_norm_x0 is not None else x0
+            x = self.inject(torch.cat([h_cat, x0_cat], dim=1))
         n_inj = float(x.flatten(1).norm(dim=1).mean().item()) if return_substeps else 0.0
         if step_emb is not None:
             x = x + step_emb.view(1, -1, 1, 1)

@@ -75,6 +75,13 @@ class IsotropicViT(nn.Module):
         self.head_norm = nn.LayerNorm(dim)
         self.head = nn.Linear(dim, num_classes)
 
+    def spatial_logits(self, h: torch.Tensor) -> torch.Tensor:
+        """Apply head_norm and linear classifier to every token before mean pooling."""
+        tok_logits = self.head(self.head_norm(h))  # (B, N, K)
+        b, n, k = tok_logits.shape
+        side = int(round(n ** 0.5))
+        return tok_logits.transpose(1, 2).reshape(b, k, side, side)
+
     def _classify(self, h: torch.Tensor) -> torch.Tensor:
         return self.head(self.head_norm(h).mean(dim=1))
 

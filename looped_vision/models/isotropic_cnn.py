@@ -32,6 +32,7 @@ class IsotropicCNN(nn.Module):
         mlp_ratio: float = 3.0,
         norm_type: str = "ln",
         use_input_injection: bool = True,
+        pre_norm_inject: bool = False,
         use_step_embed: bool = False,
         max_step_embeds: int = 16,
     ) -> None:
@@ -46,6 +47,7 @@ class IsotropicCNN(nn.Module):
         )
         self.norm_type = norm_type
         self.use_input_injection = use_input_injection and (mode != "shallow")
+        self.pre_norm_inject = pre_norm_inject and self.use_input_injection
         self.use_step_embed = use_step_embed and (mode == "looped")
         self.dim = dim
 
@@ -70,6 +72,7 @@ class IsotropicCNN(nn.Module):
                     mlp_ratio=mlp_ratio,
                     norm_type=norm_type,
                     use_input_injection=self.use_input_injection,
+                    pre_norm_inject=self.pre_norm_inject,
                 )
                 for _ in range(self.num_unique_blocks)
             ]
@@ -83,6 +86,11 @@ class IsotropicCNN(nn.Module):
 
         self.head_norm = LayerNorm2d(dim)
         self.head = nn.Linear(dim, num_classes)
+
+    def spatial_logits(self, h: torch.Tensor) -> torch.Tensor:
+        """Apply head_norm and linear classifier to every (y, x) cell before pooling."""
+        normed = self.head_norm(h).permute(0, 2, 3, 1)  # (B, H, W, C)
+        return self.head(normed).permute(0, 3, 1, 2)    # (B, K, H, W)
 
     def _classify(self, h: torch.Tensor) -> torch.Tensor:
         pooled = self.head_norm(h).mean(dim=(2, 3))

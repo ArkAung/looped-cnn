@@ -56,7 +56,7 @@ def extract_act1_dynamics(
     val_loader: DataLoader,
     device: torch.device,
     eval_steps: list[int],
-    max_batches: int = 8,
+    max_batches: int | None = None,
     image_size: int = 128,
 ) -> dict[str, Any]:
     """Extract per-step accuracy, fixed-point residuals, cosine-to-final, activation stats, and CKA."""
@@ -76,7 +76,7 @@ def extract_act1_dynamics(
     feat_batches: list[np.ndarray] = []
 
     for b_idx, (x, y) in enumerate(val_loader):
-        if b_idx >= max_batches:
+        if max_batches is not None and b_idx >= max_batches:
             break
         x = prepare_imagenette_batch(x.to(device, non_blocking=True), training=False, image_size=image_size)
         y = y.to(device, non_blocking=True)

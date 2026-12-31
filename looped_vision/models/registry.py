@@ -159,6 +159,17 @@ def build_act1_model(
             norm_type="ln",
             use_input_injection=True,
         )
+    if model_id == "iso_cnn_looped_stabilized":
+        return IsotropicCNN(
+            num_classes=num_classes,
+            dim=dim,
+            mode="looped",
+            steps=steps,
+            num_unique_blocks=1,
+            norm_type="ln",
+            use_input_injection=True,
+            pre_norm_inject=True,
+        )
     if model_id == "pyr_resnet_normal":
         c0 = max(32, dim // 3)
         c0 = (c0 // 8) * 8
