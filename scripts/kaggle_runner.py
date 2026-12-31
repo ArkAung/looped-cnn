@@ -16,7 +16,7 @@ USERNAME = "arkaung"
 
 JOBS = {
     "act2_mazes": {
-        "slug": "looped-cnn-act2-mazes",
+        "slug": "looped-cnn-act-2-mazes",
         "title": "Looped CNN Act 2 Mazes",
         "command": (
             "python scripts/run_act2.py "
@@ -28,7 +28,7 @@ JOBS = {
         ),
     },
     "act1_main": {
-        "slug": "looped-cnn-act1-main",
+        "slug": "looped-cnn-act-1-main",
         "title": "Looped CNN Act 1 Main",
         "command": (
             "python scripts/run_act1.py "
@@ -39,7 +39,7 @@ JOBS = {
         ),
     },
     "act1_ablations": {
-        "slug": "looped-cnn-act1-ablations",
+        "slug": "looped-cnn-act-1-ablations",
         "title": "Looped CNN Act 1 Ablations",
         "command": (
             "python scripts/run_act1.py "
