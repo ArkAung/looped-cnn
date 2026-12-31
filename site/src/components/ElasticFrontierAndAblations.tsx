@@ -165,69 +165,117 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                   return <path key={`traj-${m.id}`} d={pts} fill="none" stroke={modelColor(m.id)} strokeWidth={1.6} opacity={0.38} strokeDasharray="3 3" />;
                 })}
 
-            {models.map((m) => {
-              const { xVal, yVal } = scaledPoint(m, tTest);
-              const col = modelColor(m.id);
-              const short = m.id
-                .replace('iso_cnn_looped_1x8', 'Loop CNN 1×8')
-                .replace('iso_cnn_looped_2x4', 'Cell CNN 2×4')
-                .replace('iso_cnn_shallow', 'Shallow CNN')
-                .replace('iso_cnn_deep', 'Deep CNN 8×')
-                .replace('pyr_resnet_normal', 'ResNet Normal')
-                .replace('pyr_resnet_looped', 'ResNet Loop')
-                .replace('vit_deep', 'Deep ViT 8×')
-                .replace('vit_looped', 'Loop ViT');
+            {(() => {
+              const placed = models.map((m) => {
+                const { xVal, yVal } = scaledPoint(m, tTest);
+                const cx = sx(xVal);
+                const cy = sy(yVal);
+                const short = m.id
+                  .replace('iso_cnn_looped_1x8', 'Loop CNN 1×8')
+                  .replace('iso_cnn_looped_2x4', 'Cell CNN 2×4')
+                  .replace('iso_cnn_shallow', 'Shallow CNN')
+                  .replace('iso_cnn_deep', 'Deep CNN 8×')
+                  .replace('pyr_resnet_normal', 'ResNet Normal')
+                  .replace('pyr_resnet_looped', 'ResNet Loop')
+                  .replace('vit_deep', 'Deep ViT 8×')
+                  .replace('vit_looped', 'Loop ViT');
+                const w = short.length * 5.7 + 8;
+                const h = 13;
+                const anchorLeft = cx > W - pad.r - 92;
+                return {
+                  m,
+                  cx,
+                  cy,
+                  short,
+                  col: modelColor(m.id),
+                  lx: anchorLeft ? cx - 9 : cx + 9,
+                  ly: cy + 3.5,
+                  anchor: anchorLeft ? ('end' as const) : ('start' as const),
+                  w,
+                  h,
+                };
+              });
 
-              const offsets: Record<string, [number, number, 'start' | 'end']> =
-                axis === 'params'
-                  ? {
-                      iso_cnn_shallow: [8, 16, 'start'],
-                      iso_cnn_looped_1x8: [10, 4, 'start'],
-                      iso_cnn_looped_2x4: [0, -10, 'start'],
-                      iso_cnn_deep: [8, 3, 'start'],
-                      pyr_resnet_looped: [8, 4, 'start'],
-                      pyr_resnet_normal: [-8, -8, 'end'],
-                      vit_looped: [8, 4, 'start'],
-                      vit_deep: [8, 4, 'start'],
+              // Deterministic 2D repulsion so no two label boxes overlap at any T_test
+              const boxOf = (p: (typeof placed)[number]) => ({
+                x0: p.anchor === 'start' ? p.lx - 2 : p.lx - p.w + 2,
+                x1: p.anchor === 'start' ? p.lx + p.w - 2 : p.lx + 2,
+                y0: p.ly - p.h + 2,
+                y1: p.ly + 2,
+              });
+              for (let iter = 0; iter < 50; iter++) {
+                for (let i = 0; i < placed.length; i++) {
+                  for (let j = i + 1; j < placed.length; j++) {
+                    const a = boxOf(placed[i]);
+                    const b = boxOf(placed[j]);
+                    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+                    const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+                    if (ox > -2 && oy > -2) {
+                      const pushY = (oy + 3.5) / 2;
+                      if (placed[i].ly <= placed[j].ly) {
+                        placed[i].ly -= pushY;
+                        placed[j].ly += pushY;
+                      } else {
+                        placed[i].ly += pushY;
+                        placed[j].ly -= pushY;
+                      }
+                      // If labels sit near same X, nudge one left to keep vertical stack airy
+                      if (ox > 18 && iter === 0 && placed[i].cx < pad.l + plotW * 0.72) {
+                        const pick = placed[i].cx <= placed[j].cx ? placed[i] : placed[j];
+                        if (pick.cx - pick.w > pad.l + 4) {
+                          pick.anchor = 'end';
+                          pick.lx = pick.cx - 10;
+                        }
+                      }
                     }
-                  : {
-                      iso_cnn_shallow: [8, 4, 'start'],
-                      iso_cnn_looped_1x8: [-8, 14, 'end'],
-                      iso_cnn_looped_2x4: [8, -10, 'start'],
-                      iso_cnn_deep: [8, -6, 'start'],
-                      pyr_resnet_looped: [8, 4, 'start'],
-                      pyr_resnet_normal: [8, 13, 'start'],
-                      vit_looped: [8, 4, 'start'],
-                      vit_deep: [8, -8, 'start'],
-                    };
-              const [dx, dy, anchor] = offsets[m.id] ?? [xVal > xMax * 0.78 ? -8 : 8, 3.5, xVal > xMax * 0.78 ? 'end' : 'start'];
-              return (
-                <g key={m.id}>
-                  <circle
-                    cx={sx(xVal)}
-                    cy={sy(yVal)}
-                    r={m.kind === 'looped' ? 6.5 : 5}
-                    fill={col}
-                    stroke="#fdfcf9"
-                    strokeWidth={1.6}
-                  />
-                  <text
-                    x={sx(xVal) + dx}
-                    y={sy(yVal) + dy}
-                    textAnchor={anchor}
-                    fontSize={9.6}
-                    fontWeight={m.kind === 'looped' ? 600 : 500}
-                    fill={PALETTE.ink}
-                    stroke="#fdfcf9"
-                    strokeWidth={3.2}
-                    strokeLinejoin="round"
-                    style={{ paintOrder: 'stroke' }}
-                  >
-                    {short}
-                  </text>
-                </g>
-              );
-            })}
+                  }
+                }
+                for (const p of placed) {
+                  p.ly = Math.max(pad.t + 11, Math.min(H - pad.b - 5, p.ly));
+                }
+              }
+
+              return placed.map((p) => {
+                const dist = Math.hypot(p.lx - p.cx, p.ly - 3.5 - p.cy);
+                return (
+                  <g key={p.m.id}>
+                    {dist > 14 && (
+                      <line
+                        x1={p.cx}
+                        y1={p.cy}
+                        x2={p.anchor === 'start' ? p.lx - 2 : p.lx + 2}
+                        y2={p.ly - 3.5}
+                        stroke={p.col}
+                        strokeWidth={0.9}
+                        opacity={0.55}
+                      />
+                    )}
+                    <circle
+                      cx={p.cx}
+                      cy={p.cy}
+                      r={p.m.kind === 'looped' ? 6.2 : 4.8}
+                      fill={p.col}
+                      stroke="#fdfcf9"
+                      strokeWidth={1.6}
+                    />
+                    <text
+                      x={p.lx}
+                      y={p.ly}
+                      textAnchor={p.anchor}
+                      fontSize={9.4}
+                      fontWeight={p.m.kind === 'looped' ? 600 : 500}
+                      fill={PALETTE.ink}
+                      stroke="#fdfcf9"
+                      strokeWidth={3.2}
+                      strokeLinejoin="round"
+                      style={{ paintOrder: 'stroke' }}
+                    >
+                      {p.short}
+                    </text>
+                  </g>
+                );
+              });
+            })()}
           </svg>
         </div>
 

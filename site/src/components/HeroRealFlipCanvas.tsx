@@ -12,7 +12,7 @@ export const HeroRealFlipCanvas: React.FC<Props> = ({ data }) => {
   const { selectedSampleIdx, setSelectedSampleIdx } = useExplainer();
   const [curtain, setCurtain] = useState(0.5);
   const [dragging, setDragging] = useState(false);
-  const [modelKey, setModelKey] = useState<'vit_looped' | 'iso_cnn_looped_1x8'>('vit_looped');
+  const [modelKey, setModelKey] = useState<'vit_looped' | 'iso_cnn_looped_1x8'>('iso_cnn_looped_1x8');
   const [imgObj, setImgObj] = useState<HTMLImageElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
