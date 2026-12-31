@@ -111,6 +111,11 @@ export default function App() {
   const mazeLoop = act2?.models.find((m) => m.id === 'maze_cnn_looped');
   const mazeVit = act2?.models.find((m) => m.id === 'maze_vit_looped');
 
+  const intCnn = internals?.loopingMore['iso_cnn_looped_1x8'];
+  const intVit = internals?.loopingMore['vit_looped'];
+  const cnnBal = internals?.filters.cnnInjectionBalance;
+  const vitBal = internals?.filters.vitInjectionBalance;
+
   return (
     <div>
       {!allGpu && meta && (
@@ -373,6 +378,40 @@ export default function App() {
           </section>
 
           <LoopingMoreExplorer data={internals} />
+
+          {intCnn && intVit && (
+            <section className="prose">
+              <Callout title={`Empirical Summary: Looping From t = 1 to ${intCnn.steps[intCnn.steps.length - 1]}`}>
+                Across all <strong>{intCnn.numVal.toLocaleString()}</strong> validation images, the
+                looped ConvNeXt CNN improves from{' '}
+                <strong>{(intCnn.accuracy[0] * 100).toFixed(1)}%</strong> at <code>t = 1</code> to{' '}
+                <strong>{(intCnn.accuracy[7] * 100).toFixed(1)}%</strong> at <code>t = 8</code>{' '}
+                (fixing <strong>{intCnn.transitions_1_to_8.wrongToRight}</strong> early mistakes
+                while breaking <strong>{intCnn.transitions_1_to_8.rightToWrong}</strong>), then
+                reaches <strong>{(intCnn.accuracy[intCnn.accuracy.length - 1] * 100).toFixed(1)}%</strong>{' '}
+                at <code>t = {intCnn.steps[intCnn.steps.length - 1]}</code> (
+                <strong>+{intCnn.transitions_8_to_24.wrongToRight}</strong> fixed and{' '}
+                <strong>-{intCnn.transitions_8_to_24.rightToWrong}</strong> broken past training
+                depth). The looped ViT climbs from{' '}
+                <strong>{(intVit.accuracy[0] * 100).toFixed(1)}%</strong> at <code>t = 1</code> to{' '}
+                <strong>{(intVit.accuracy[7] * 100).toFixed(1)}%</strong> at <code>t = 8</code>{' '}
+                (<strong>+{intVit.transitions_1_to_8.wrongToRight}</strong> fixed and{' '}
+                <strong>-{intVit.transitions_1_to_8.rightToWrong}</strong> broken) and finishes at{' '}
+                <strong>{(intVit.accuracy[intVit.accuracy.length - 1] * 100).toFixed(1)}%</strong>{' '}
+                at <code>t = {intVit.steps[intVit.steps.length - 1]}</code> (
+                <strong>+{intVit.transitions_8_to_24.wrongToRight}</strong> fixed and{' '}
+                <strong>-{intVit.transitions_8_to_24.rightToWrong}</strong> broken).
+                {cnnBal && vitBal && (
+                  <>
+                    {' '}Inside the trained input-injection layer, the looped CNN assigns{' '}
+                    <strong>{(cnnBal.x0Share * 100).toFixed(1)}%</strong> of its weight norm to the
+                    fresh stem features <Tex tex="x_0" />, while the looped ViT assigns{' '}
+                    <strong>{(vitBal.x0Share * 100).toFixed(1)}%</strong> to fresh patch embeddings.
+                  </>
+                )}
+              </Callout>
+            </section>
+          )}
 
           {/* 05 · Vision Family Benchmarks */}
           <section className="prose">
