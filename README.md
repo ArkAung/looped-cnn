@@ -1,15 +1,15 @@
 # Depth Through Time: Inside Looped Vision Models
 
-An open, reproducible interactive field guide opening up the learned weights, evolving activations, attention arcs, and failure modes of weight-shared Vision Transformers and Convolutional Networks on natural photographs (Imagenette at 128×128), plus a compact closing case study on algorithmic 2D maze solving.
+An empirical study and interactive explainer of weight-tied Convolutional Networks and Vision Transformers on Imagenette (128×128) and 2D maze pathfinding. The repository includes PyTorch training code, exported activations and attention maps, and split ONNX models that run client-side in WebAssembly.
 
-- **Interactive Field Guide (GitHub Pages):** https://arkaung.github.io/looped-cnn/
+- **Interactive Explainer (GitHub Pages):** https://arkaung.github.io/looped-cnn/
 - **Act 1 Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/01_act1_imagenette.ipynb)
 - **Ablations Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/03_ablations_and_dynamics.ipynb)
 - **Act 2 Mazes Notebook:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks/02_act2_maze_reasoning.ipynb)
 
 ## Summary of Tesla T4 GPU Results
 
-All experiments were trained on NVIDIA Tesla T4 GPUs with native `float16` mixed precision. Every chart, live WebAssembly intervention, and metric on the site reads directly from the exported artifacts in `site/public/data/`.
+All models were trained on NVIDIA Tesla T4 GPUs with native `float16` mixed precision. Every chart, WebAssembly intervention, and metric on the site loads from the exported artifacts in `site/public/data/`.
 
 ### Imagenette Benchmarks (128×128, 40 epochs)
 
@@ -24,11 +24,11 @@ All experiments were trained on NVIDIA Tesla T4 GPUs with native `float16` mixed
 | `vit_deep` | Isotropic ViT | 3.01M | 1.93G | 79.5% |
 | `vit_looped` | Isotropic ViT | 0.48M | 2.23G | 77.4% |
 
-Note on stem budgets: `iso_cnn_looped_1x8` places 62.3% of its parameters inside its 3-layer strided stem, whereas `vit_looped` places 7.6% inside its 8×8 patch embedding. On `iso_cnn_deep`, full-validation per-layer accuracy climbs steadily from 37.1% at layer 1 to 84.4% at layer 8 (`[37.1, 43.6, 50.2, 57.4, 63.1, 71.7, 76.6, 84.4]`), while the looped CNN already starts at 77.8% on iteration 1.
+Note on stem budgets: `iso_cnn_looped_1x8` places 62.3% of its parameters inside its 3-layer strided stem, whereas `vit_looped` places 7.6% inside its 8×8 patch embedding. On `iso_cnn_deep`, full-validation per-layer accuracy rises from 37.1% at layer 1 to 84.4% at layer 8 (`[37.1, 43.6, 50.2, 57.4, 63.1, 71.7, 76.6, 84.4]`), while the looped CNN already starts at 77.8% on iteration 1.
 
-### The Fixed-Point Illusion and Stabilized Recall Fix (t = 1 to 24, T_train = 8)
+### Depth Extrapolation Drift and Pre-Normalized Recall (t = 1 to 24, T_train = 8)
 
-Standard looped blocks concatenate unnormalized `[h, x_0]` inside input injection. Across iterations, `‖h_t‖_2` grows linearly while `‖Δh_t‖_2` stays nearly constant. That makes the relative residual `‖Δh_t‖ / ‖h_t‖` fall like `1/t` (resembling fixed-point convergence) while drowning out fresh `x_0` image recall. Adding pre-normalized recall (`[LN(h), LN(x_0)]`) and Bansal-style detached random warm-up keeps `x_0` balanced and cuts extrapolation drop by 6.7×:
+Standard looped blocks concatenate unnormalized `[h, x_0]` during input injection. Across iterations, `‖h_t‖_2` grows linearly while `‖Δh_t‖_2` remains roughly constant. As a result, the relative residual `‖Δh_t‖ / ‖h_t‖` decays as `1/t` even though updates do not vanish, and the relative contribution of `x_0` shrinks. Adding pre-normalized recall (`[LN(h), LN(x_0)]`) with Bansal-style detached random warm-up keeps the `x_0` share stable and reduces the pass-24 accuracy drop by 6.7×:
 
 | Model | t = 1 | t = 8 | t = 24 | Drop (8 → 24) | `‖h‖` (1 → 8 → 24) | Effective `x_0` Share |
 |---|---:|---:|---:|---:|---|---|
@@ -36,7 +36,7 @@ Standard looped blocks concatenate unnormalized `[h, x_0]` inside input injectio
 | `iso_cnn_looped_stabilized` | 76.1% | 82.5% | 80.7% | **-1.8 pts** | stabilized | **56.1% → 46.7% → 46.3%** |
 | `vit_looped` | 63.6% | 77.4% | 60.8% | -16.6 pts | 247.5 → 480.6 → 1067.9 | 47.0% → 36.2% → 22.9% |
 
-Flips between `t = 1` and `t = 8`: `iso_cnn_looped_1x8` fixed 390 early mistakes and broke 143; `vit_looped` fixed 699 early mistakes and broke 156.
+Flips between `t = 1` and `t = 8`: `iso_cnn_looped_1x8` corrected 390 early mistakes and regressed 143; `vit_looped` corrected 699 early mistakes and regressed 156.
 
 ### Ablation Suite (Isotropic ConvNeXt CNN, 40 epochs)
 
@@ -48,7 +48,7 @@ Flips between `t = 1` and `t = 8`: `iso_cnn_looped_1x8` fixed 390 early mistakes
 | `abl_final_loss_only` | 67.4% | 85.6% | 83.8% |
 | `abl_step_embed` | 83.3% | 84.9% | 84.1% |
 
-### Closing Case Study: 2D Mazes (T_train = 20, 200 Test Mazes per Size)
+### 2D Maze Generalization (T_train = 20, 200 Test Mazes per Size)
 
 | Model | Params | 13×13 (ID) | 19×19 (OOD) | 25×25 (OOD) | 31×31 (OOD) |
 |---|---:|---:|---:|---:|---:|
@@ -56,16 +56,16 @@ Flips between `t = 1` and `t = 8`: `iso_cnn_looped_1x8` fixed 390 early mistakes
 | `maze_cnn_looped` (peak T) | 133K | 100.0% | 92.5% (T=40) | 66.5% (T=80) | 31.0% (T=100) |
 | `maze_vit_looped` (peak T) | 52K | 2.0% | 0.0% | 0.0% | 0.0% |
 
-### Live In-Browser Split ONNX Weights
+### Client-Side Split ONNX Weights
 
-Both natural-image models (`cnn_stem/step/head.onnx`, `vit_stem/step/head.onnx`, total ~5.2 MB) and maze models export as separate stem, step, and head graphs for live client-side `onnxruntime-web` interventions (occlusion painting, `x_0` recall cut, LayerScale scaling, and mid-loop latent corruption). Verified parity vs. PyTorch: CNN `5.96e-7`, ViT `1.43e-6`, Maze looped `3.78e-5`.
+Both natural-image models (`cnn_stem/step/head.onnx`, `vit_stem/step/head.onnx`, total ~5.2 MB) and maze models export as separate stem, step, and head graphs for client-side `onnxruntime-web` interventions (occlusion painting, `x_0` recall cut, LayerScale scaling, and mid-loop latent perturbation). Verified max absolute error vs. PyTorch: CNN `5.96e-7`, ViT `1.43e-6`, Maze looped `3.78e-5`.
 
 ## Project Structure
 
 - `looped_vision/`: Core PyTorch package (`models/`, `data/`, `training/`, `export/` including `act1_onnx.py`).
 - `notebooks/`: Reproducible Colab Pro notebooks (`T4`, `L4`, or `A100`).
 - `scripts/`: CLI runners (`run_act1.py`, `run_act1_internals.py`, `run_act1_compare.py`, `run_act2.py`), data verifier (`verify_site_data.py`), and Kaggle 2-GPU launcher (`kaggle_runner.py`).
-- `site/`: Self-hosted-font interactive playbook built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web`.
+- `site/`: Interactive explainer built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web` (self-hosted fonts).
 - `tests/`: Pytest suite covering shapes, FLOPs, mazes, progressive loss, and ONNX parity (`11/11` passing).
 
 ## Quick Start (Local)

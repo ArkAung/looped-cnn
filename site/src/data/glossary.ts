@@ -14,9 +14,9 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Looped architecture',
     symbol: 'h_t = f_\\theta(h_{t-1}, x_0)',
     definition:
-      'A neural network that learns one reusable block (or small cell of blocks) and runs that exact same set of weights multiple times in a row, feeding the output of each pass back as the input to the next.',
+      'A neural network that shares one block (or small cell of blocks) across multiple sequential passes. Each pass takes the previous output as its input and applies the same weights again.',
     sectionId: 'sec-fold',
-    sectionLabel: '01 · One Block, Repeated',
+    sectionLabel: '01 · Shared Weights',
     aliases: ['weight sharing', 'weight-tied', 'recurrent depth'],
   },
   {
@@ -24,53 +24,53 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Stem',
     symbol: 'x_0',
     definition:
-      'The small entry network that converts raw image pixels into the initial feature grid before looping begins. In our isotropic CNN the stem uses three strided convolutions (62.3% of total looped parameters), whereas in our ViT the stem is one 8×8 patch embedding layer (7.6%).',
+      'The entry layers that convert raw image pixels into the initial feature grid before the loop starts. In the isotropic CNN, three strided convolutions form the stem (62.3% of total looped parameters); in the ViT, a single 8×8 patch embedding layer accounts for 7.6%.',
     sectionId: 'sec-fold',
-    sectionLabel: '01 · One Block, Repeated',
+    sectionLabel: '01 · Shared Weights',
   },
   {
     id: 'isotropic',
     term: 'Isotropic backbone',
     definition:
-      'A network that keeps the exact same spatial height, width, and channel count across every repeated block. Because the input and output shapes match identically, the output of a block can feed directly back into its own input.',
+      'A network that preserves spatial height, width, and channel count across every repeated block. Matching input and output shapes allow a block output to serve as its own next input.',
     sectionId: 'sec-rf',
-    sectionLabel: '02 · Seeing Further Each Loop',
+    sectionLabel: '02 · Receptive Field',
     aliases: ['isotropic'],
   },
   {
     id: 'receptive-field',
     term: 'Receptive field',
     definition:
-      'The region of the input image that can mathematically send information to a single cell in a feature map. Stacking more convolutional passes widens that window step by step; self-attention covers the entire image in one pass.',
+      'The region of the input image that can influence a single cell in a feature map. Each convolutional pass widens this window locally, while self-attention connects all patches in one pass.',
     sectionId: 'sec-rf',
-    sectionLabel: '02 · Seeing Further Each Loop',
+    sectionLabel: '02 · Receptive Field',
   },
   {
     id: 'erf',
     term: 'Effective receptive field (ERF)',
     symbol: '|\\partial h_t[y,x] / \\partial x|',
     definition:
-      'The region of the input photograph that strongly moves a hidden unit in a trained network, measured by the gradient magnitude from that center feature back to the input pixels. It is usually much tighter and more object-focused than the theoretical box.',
+      'The region of an input image that measurably changes a hidden unit in a trained network, computed from the gradient magnitude of that unit with respect to the input pixels. In practice it is much narrower than the theoretical receptive field.',
     sectionId: 'sec-rf',
-    sectionLabel: '02 · Seeing Further Each Loop',
+    sectionLabel: '02 · Receptive Field',
     aliases: ['gradient erf'],
   },
   {
     id: 'convnext',
     term: 'ConvNeXt block',
     definition:
-      'A modern convolutional residual block inspired by Transformers: it applies a large spatial depthwise convolution (5×5 here), normalizes per pixel with LayerNorm, mixes channels through an inverted MLP (1×1 expand, GELU, 1×1 project), and adds the scaled result back to the residual stream.',
+      'A convolutional residual block structured around a 5×5 depthwise convolution, per-pixel LayerNorm, an inverted channel MLP (1×1 expand, GELU, 1×1 project), and a scaled residual addition.',
     sectionId: 'sec-kernel',
-    sectionLabel: '03 · Build & Loop a Filter',
+    sectionLabel: '03 · Repeated Filters',
     aliases: ['ConvNeXt'],
   },
   {
     id: 'depthwise-conv',
     term: 'Depthwise convolution',
     definition:
-      'A spatial filter that slides a separate 5×5 weight matrix across each channel independently without mixing channels together. Channel mixing happens right afterward inside 1×1 pointwise projections, keeping spatial filters easy to visualize and inexpensive to run.',
+      'A spatial convolution that applies a separate 5×5 kernel to each channel independently. Subsequent 1×1 pointwise layers handle channel mixing, which keeps spatial filtering low-cost and isolates one kernel per channel.',
     sectionId: 'sec-kernel',
-    sectionLabel: '03 · Build & Loop a Filter',
+    sectionLabel: '03 · Repeated Filters',
     aliases: ['depthwise kernels', 'depthwise'],
   },
   {
@@ -78,9 +78,9 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Input injection (recall)',
     symbol: '[h_{t-1},\\, x_0]',
     definition:
-      'Concatenating the original stem features x₀ with the current hidden state hₜ₋₁ at every iteration before projecting back to the block width. This gives the shared block direct access to fresh image evidence so repeated updates do not forget walls, textures, or object boundaries.',
+      'Concatenating the initial stem features x₀ with the current hidden state hₜ₋₁ on every pass before projecting back to the block width. Re-injecting x₀ keeps the original spatial layout available after many residual updates.',
     sectionId: 'sec-kernel',
-    sectionLabel: '03 · Build & Loop a Filter',
+    sectionLabel: '03 · Repeated Filters',
     aliases: ['recall', 'x0 recall'],
   },
   {
@@ -88,18 +88,18 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'LayerScale',
     symbol: '\\gamma',
     definition:
-      'A small learned vector multiplying the residual branch of a block before adding it back to the state: hₜ = hₜ₋₁ + γ ⊙ Δₜ. Starting γ small keeps each loop iteration closer to a gentle refinement.',
+      'A learned per-channel vector multiplying the residual branch before addition: hₜ = hₜ₋₁ + γ ⊙ Δₜ. Initializing γ small restricts each pass to a small residual update.',
     sectionId: 'sec-kernel',
-    sectionLabel: '03 · Build & Loop a Filter',
+    sectionLabel: '03 · Repeated Filters',
     aliases: ['gamma'],
   },
   {
     id: 'spatial-logit-lens',
     term: 'Spatial logit lens',
     definition:
-      'Applying the network final normalization and linear classifier head to every spatial location (y, x) before global average pooling. Because the classifier head is linear, the average of those per-patch votes produces the exact image-level logits.',
+      'Applying the final normalization and linear classifier head at each spatial location (y, x) before global average pooling. Because the head is linear, averaging these per-location scores recovers the image-level logits.',
     sectionId: 'sec-microscope',
-    sectionLabel: '04 · CNN vs. ViT Side by Side',
+    sectionLabel: '04 · CNN vs. ViT',
     aliases: ['logit lens'],
   },
   {
@@ -107,18 +107,18 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Self-attention',
     symbol: '\\mathrm{softmax}(QK^\\top / \\sqrt{d}) V',
     definition:
-      'The core Vision Transformer mixing step in which every image patch scores its similarity against every other patch in one shot and takes a weighted average of their features, enabling global communication in a single iteration.',
+      'The Vision Transformer mixing operation in which each patch computes similarity weights over all other patches and takes a weighted sum of their values. Every patch can exchange information with any other patch in one pass.',
     sectionId: 'sec-microscope',
-    sectionLabel: '04 · CNN vs. ViT Side by Side',
+    sectionLabel: '04 · CNN vs. ViT',
   },
   {
     id: 'attention-rollout',
     term: 'Attention rollout',
     symbol: '\\tilde{A}_t = \\prod_{k=1}^t (0.5 A_k + 0.5 I)',
     definition:
-      'A matrix product across loop iterations that includes the residual identity skip (0.5 I). While single-step attention Aₜ shows direct links created at pass t, rollout estimates multi-hop information flow accumulated from step 1 through step t.',
+      'A product of attention matrices across passes that incorporates the residual skip (0.5 I). Single-step attention Aₜ captures direct weights at pass t, while rollout approximates cumulative multi-hop flow from step 1 to step t.',
     sectionId: 'sec-microscope',
-    sectionLabel: '04 · CNN vs. ViT Side by Side',
+    sectionLabel: '04 · CNN vs. ViT',
     aliases: ['rollout'],
   },
   {
@@ -126,26 +126,26 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Prediction entropy',
     symbol: 'H(p) = -\\sum_k p_k \\ln p_k',
     definition:
-      'A measure of uncertainty over class probabilities in nats. For 10 Imagenette classes, 0.00 nats means 100% certainty on one class, and ln(10) ≈ 2.30 nats means a completely flat guess across all ten classes.',
+      'A measure of uncertainty over class probabilities in nats. Across 10 Imagenette classes, 0.00 nats corresponds to full probability on one class, and ln(10) ≈ 2.30 nats corresponds to a uniform distribution.',
     sectionId: 'sec-extrapolation',
-    sectionLabel: '06 · Looping Too Far',
+    sectionLabel: '06 · Depth Extrapolation',
     aliases: ['nats', 'entropy'],
   },
   {
     id: 'progressive-supervision',
     term: 'Progressive supervision',
     definition:
-      'Applying the classification loss at every intermediate loop step t = 1..T during training, rather than only at the final step. It encourages early steps to produce readable guesses so the model can exit early under a tight compute budget.',
+      'Computing the classification loss at every intermediate pass t = 1..T during training. Supervising intermediate states calibrates the classifier head at early steps so inference can stop early.',
     sectionId: 'sec-traps',
-    sectionLabel: '07 · Three Hidden Traps',
+    sectionLabel: '07 · Efficiency & Ablations',
   },
   {
     id: 'detached-warmup',
     term: 'Detached random warm-up',
     definition:
-      'A training recipe from Bansal et al. (2022) that runs a random number of unrolled loop steps with gradients turned off, detaches the state, and trains only through the next k steps. This removes any step-count clock so the block learns a true repeatable update rule.',
+      'A training method from Bansal et al. (2022) that runs a random number of unrolled steps without gradients, detaches the state, and backpropagates only through the next k steps. Varying the starting step prevents step-count overfitting and trains a step-invariant update rule.',
     sectionId: 'sec-extrapolation',
-    sectionLabel: '06 · Looping Too Far',
+    sectionLabel: '06 · Depth Extrapolation',
     aliases: ['progressive detached training'],
   },
   {
@@ -153,51 +153,52 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Fixed point',
     symbol: 'h^* = f_\\theta(h^*, x_0)',
     definition:
-      'A hidden state where applying the shared block one more time produces zero change (‖hₜ − hₜ₋₁‖₂ → 0). Deep Equilibrium Models explicitly solve for this point; standard unrolled looped models do not automatically converge to one.',
+      'A hidden state that remains unchanged under another pass of the shared block (‖hₜ − hₜ₋₁‖₂ → 0). Deep Equilibrium Models solve for this state explicitly, whereas unrolled looped networks need not converge to one.',
     sectionId: 'sec-extrapolation',
-    sectionLabel: '06 · Looping Too Far',
+    sectionLabel: '06 · Depth Extrapolation',
   },
   {
     id: 'linear-ray-drift',
     term: 'Linear ray drift',
     definition:
-      'A failure mode where the residual update norm ‖Δhₜ‖₂ stays roughly constant instead of shrinking to zero, so the total state norm ‖hₜ‖₂ grows linearly with t. Because the ratio ‖Δhₜ‖ / ‖hₜ‖ still falls as 1/t, relative residual plots can falsely look like convergence while unnormalized x₀ recall gets drowned out.',
+      'A regime in which the residual update norm ‖Δhₜ‖₂ remains roughly constant across passes while the state norm ‖hₜ‖₂ grows linearly with t. The relative ratio ‖Δhₜ‖ / ‖hₜ‖ decays as 1/t even though updates never vanish, and unnormalized x₀ recall becomes diluted as ‖hₜ‖₂ grows.',
     sectionId: 'sec-extrapolation',
-    sectionLabel: '06 · Looping Too Far',
+    sectionLabel: '06 · Depth Extrapolation',
     aliases: ['fixed-point illusion'],
   },
   {
     id: 'linear-cka',
     term: 'Linear CKA',
     definition:
-      'Centered Kernel Alignment compares two layers by asking whether they arrange a batch of images into similar pairwise geometry, scoring 0 for unrelated layouts and 1 for identical layouts up to rotation and uniform scaling.',
+      'Centered Kernel Alignment measures how closely two feature representations preserve pairwise similarity across a batch of images. Scores range from 0 (unrelated) to 1 (identical up to orthogonal rotation and uniform scaling).',
     sectionId: 'sec-extrapolation',
-    sectionLabel: '06 · Looping Too Far',
+    sectionLabel: '06 · Depth Extrapolation',
     aliases: ['CKA'],
   },
   {
     id: 'batchnorm-trap',
-    term: 'Shared BatchNorm trap',
+    term: 'Shared BatchNorm',
     definition:
-      'Reusing one BatchNorm2d layer across every loop step forces a single running mean and variance to cover early low-level features and late semantic features at the same time, distorting activations at evaluation time.',
+      'Reusing one BatchNorm2d layer across every pass averages running means and variances across both early and late feature distributions. At evaluation time, those pooled statistics mismatch individual passes and degrade accuracy.',
     sectionId: 'sec-traps',
-    sectionLabel: '07 · Three Hidden Traps',
+    sectionLabel: '07 · Efficiency & Ablations',
+    aliases: ['shared batchnorm trap'],
   },
   {
     id: 'flops',
     term: 'FLOPs',
     definition:
-      'Floating-point operations performed during a single forward pass. Looping a block 8 times keeps parameter storage at 1× while spending roughly 8× as many FLOPs.',
+      'Floating-point operations executed in one forward pass. Running one block for 8 passes keeps parameter count near 1× while incurring roughly 8× the block compute.',
     sectionId: 'sec-traps',
-    sectionLabel: '07 · Three Hidden Traps',
+    sectionLabel: '07 · Efficiency & Ablations',
   },
   {
     id: 'translation-equivariance',
     term: 'Translation equivariance',
     definition:
-      'A built-in property of convolutions: shifting the input grid by one cell shifts the feature map by the same amount using the exact same weights, which lets convolutional rules run unchanged on larger unseen maze grids.',
+      'A property of convolutions in which shifting the input grid shifts the output feature map by the same offset under the same kernel weights. Because the weights do not depend on grid dimensions, the learned update runs unchanged on larger unseen mazes.',
     sectionId: 'sec-mazes',
-    sectionLabel: '08 · Live 2D Maze Test',
+    sectionLabel: '08 · 2D Maze Solver',
     aliases: ['translation-equivariant'],
   },
   {
@@ -205,9 +206,9 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: 'Pre-normalized recall',
     symbol: '[\\mathrm{LN}(h_{t-1}),\\, \\mathrm{LN}(x_0)]',
     definition:
-      'Normalizing both the recycled hidden state hₜ₋₁ and the original stem features x₀ separately before concatenating them into the injection projection. This keeps fresh image evidence at equal scale even if ‖hₜ‖ grows over many iterations.',
+      'Normalizing the recycled hidden state hₜ₋₁ and the stem features x₀ separately with LayerNorm before concatenation. Separate normalization keeps x₀ at fixed relative scale even when ‖hₜ‖₂ grows over many passes.',
     sectionId: 'sec-extrapolation',
-    sectionLabel: '06 · Looping Too Far',
+    sectionLabel: '06 · Depth Extrapolation',
   },
 ];
 

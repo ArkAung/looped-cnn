@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronDown, ExternalLink, Github, Menu, Search, Sparkles, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ExternalLink, Github, Menu, Search, X } from 'lucide-react';
 import { useExplainer } from '../context/ExplainerContext';
 import { GLOSSARY, findGlossaryEntry } from '../data/glossary';
 import { Tex } from './Math';
@@ -52,7 +52,7 @@ export const SidebarNav: React.FC<{
           <span>Looped Vision</span>
         </a>
         {mobileOpen && (
-          <button type="button" className="icon-btn" onClick={onCloseMobile} aria-label="Close chapters">
+          <button type="button" className="icon-btn" onClick={onCloseMobile} aria-label="Close navigation">
             <X size={16} />
           </button>
         )}
@@ -60,10 +60,10 @@ export const SidebarNav: React.FC<{
 
       <div className="sidebar-kicker">
         <span>Contents</span>
-        <span className="tabular">{exploredSections.length}/{items.length} played</span>
+        <span className="tabular">{exploredSections.length}/{items.length} explored</span>
       </div>
 
-      <nav aria-label="Chapter contents" className="sidebar-nav-list">
+      <nav aria-label="Section contents" className="sidebar-nav-list">
         {items.map((it) => {
           const isActive = it.id === activeSection;
           const isDone = exploredSections.includes(it.id);
@@ -118,12 +118,12 @@ export const SidebarNav: React.FC<{
 
   return (
     <>
-      <aside className="sidebar-desktop" aria-label="Textbook navigation">
+      <aside className="sidebar-desktop" aria-label="Section navigation">
         {content}
       </aside>
       {mobileOpen && (
         <div className="sidebar-backdrop" onClick={onCloseMobile} role="presentation">
-          <aside className="sidebar-drawer" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Chapters">
+          <aside className="sidebar-drawer" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sections">
             {content}
           </aside>
         </div>
@@ -180,7 +180,7 @@ export const TopNavBar: React.FC<{
             type="button"
             className="top-nav-mobile-btn"
             onClick={onOpenMobileSidebar}
-            aria-label="Open chapters"
+            aria-label="Open navigation"
           >
             <Menu size={16} />
           </button>
@@ -241,7 +241,7 @@ export const Term: React.FC<{ id: string; children: React.ReactNode }> = ({ id, 
       type="button"
       className="glossary-term"
       onClick={() => openGlossary(entry?.term ?? id)}
-      title={entry ? `${entry.term}: click to open glossary` : 'Open glossary'}
+      title={entry ? `${entry.term}: open glossary entry` : 'Open glossary'}
     >
       {children}
     </button>
@@ -283,11 +283,11 @@ export const GlossaryDrawer: React.FC = () => {
       >
         <div className="drawer-head">
           <div>
-            <div className="drawer-kicker">Reference Glossary</div>
+            <div className="drawer-kicker">Glossary</div>
             <div className="drawer-title">
               {filtered.length === GLOSSARY.length
-                ? `${GLOSSARY.length} core concepts`
-                : `Showing ${filtered.length} of ${GLOSSARY.length} concepts`}
+                ? `${GLOSSARY.length} terms`
+                : `Showing ${filtered.length} of ${GLOSSARY.length} terms`}
             </div>
           </div>
           <button type="button" className="icon-btn" onClick={closeGlossary} aria-label="Close glossary">
@@ -301,7 +301,7 @@ export const GlossaryDrawer: React.FC = () => {
             type="text"
             value={glossaryQuery}
             onChange={(e) => setGlossaryQuery(e.target.value)}
-            placeholder="Find a term or symbol..."
+            placeholder="Filter terms or symbols"
             aria-label="Search glossary"
             autoFocus
           />
@@ -363,7 +363,7 @@ export const MathDrawerPanel: React.FC = () => {
       >
         <div className="drawer-head">
           <div>
-            <div className="drawer-kicker">Equations &amp; Details</div>
+            <div className="drawer-kicker">Equations &amp; Notation</div>
             <div className="drawer-title">{mathDrawer.title}</div>
           </div>
           <button type="button" className="icon-btn" onClick={closeMathDrawer} aria-label="Close equations drawer">
@@ -407,9 +407,7 @@ export const GuidedMissions: React.FC<{
   const { markExplored } = useExplainer();
   return (
     <div className="mission-bar">
-      <span className="mission-kicker">
-        <Sparkles size={11} /> Try this
-      </span>
+      <span className="mission-kicker">Presets</span>
       <div className="mission-chips">
         {missions.map((m, idx) => (
           <button
@@ -435,7 +433,7 @@ export const LiveTakeaway: React.FC<{
   children: React.ReactNode;
 }> = ({ tone = 'blue', children }) => (
   <div className={`live-takeaway ${tone}`}>
-    <span className="live-takeaway-label">What you are seeing</span>
+    <span className="live-takeaway-label">Observation</span>
     <span className="live-takeaway-text">{children}</span>
   </div>
 );
@@ -498,7 +496,7 @@ export const PredictGate: React.FC<{
 
   return (
     <div className="predict-gate">
-      <div className="predict-kicker">Predict before testing</div>
+      <div className="predict-kicker">Prediction</div>
       <div className="predict-prompt">{prompt}</div>
       <div className="predict-options">
         {options.map((opt) => (
@@ -517,7 +515,7 @@ export const PredictGate: React.FC<{
       </div>
       {chosen && (
         <div className="predict-feedback">
-          <strong>{chosen.isRight ? 'Right intuition: ' : 'Interesting guess: '}</strong>
+          <strong>{chosen.isRight ? 'Matches data: ' : 'Measured result: '}</strong>
           {chosen.feedback}
         </div>
       )}
