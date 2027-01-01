@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, ExternalLink, Github, Menu, Search, X } from 'lucide-react';
 import { useExplainer } from '../context/ExplainerContext';
 import { GLOSSARY, findGlossaryEntry } from '../data/glossary';
+import { REFERENCES, findReference } from '../data/references';
 import { Tex } from './Math';
 
 export interface NavItem {
@@ -233,20 +234,182 @@ export const TopNavBar: React.FC<{
   );
 };
 
+function computePopoverAlign(el: HTMLElement | null, popoverWidth = 320): 'left' | 'center' | 'right' {
+  if (!el || typeof window === 'undefined') return 'center';
+  const rect = el.getBoundingClientRect();
+  const half = popoverWidth / 2;
+  const center = rect.left + rect.width / 2;
+  if (center - half < 16) return 'left';
+  if (center + half > window.innerWidth - 16) return 'right';
+  return 'center';
+}
+
 export const Term: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => {
   const { openGlossary } = useExplainer();
   const entry = findGlossaryEntry(id);
+  const ref = entry?.refId ? findReference(entry.refId) : undefined;
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [align, setAlign] = useState<'left' | 'center' | 'right'>('center');
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+  const tooltipId = useId();
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewOpen]);
+
+  const showPreview = () => {
+    if (!entry) return;
+    setAlign(computePopoverAlign(wrapRef.current, 300));
+    setPreviewOpen(true);
+  };
+
   return (
-    <button
-      type="button"
-      className="glossary-term"
-      onClick={() => openGlossary(entry?.term ?? id)}
-      title={entry ? `${entry.term}: open glossary entry` : 'Open glossary'}
+    <span
+      ref={wrapRef}
+      className="term-wrap"
+      onMouseEnter={showPreview}
+      onMouseLeave={() => setPreviewOpen(false)}
     >
-      {children}
-    </button>
+      <button
+        type="button"
+        className="glossary-term"
+        aria-describedby={previewOpen && entry ? tooltipId : undefined}
+        onFocus={showPreview}
+        onBlur={() => setPreviewOpen(false)}
+        onClick={() => {
+          setPreviewOpen(false);
+          openGlossary(entry?.term ?? id);
+        }}
+      >
+        {children}
+      </button>
+      {previewOpen && entry && (
+        <span id={tooltipId} role="tooltip" className={`term-tooltip align-${align}`}>
+          <span className="term-tooltip-head">
+            <strong>{entry.term}</strong>
+            {entry.symbol && (
+              <span className="term-tooltip-sym">
+                <Tex tex={entry.symbol} />
+              </span>
+            )}
+          </span>
+          <span className="term-tooltip-def">{entry.definition}</span>
+          <span className="term-tooltip-meta">
+            <span>{entry.sectionLabel}</span>
+            {ref && <span>{ref.shortLabel}</span>}
+          </span>
+        </span>
+      )}
+    </span>
   );
 };
+
+export const Cite: React.FC<{ id: string; label?: string }> = ({ id, label }) => {
+  const ref = findReference(id);
+  const [open, setOpen] = useState(false);
+  const [align, setAlign] = useState<'left' | 'center' | 'right'>('center');
+  const wrapRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onClickOut = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('mousedown', onClickOut);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onClickOut);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!ref) {
+    return <span className="cite-chip">[{label ?? id}]</span>;
+  }
+
+  const toggle = () => {
+    if (!open) {
+      setAlign(computePopoverAlign(wrapRef.current, 330));
+    }
+    setOpen((o) => !o);
+  };
+
+  return (
+    <span ref={wrapRef} className="cite-wrap">
+      <button
+        type="button"
+        className={`cite-chip ${open ? 'open' : ''}`}
+        onClick={toggle}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={`Citation: ${ref.shortLabel}`}
+      >
+        [{label ?? ref.shortLabel}]
+      </button>
+      {open && (
+        <span className={`cite-popover align-${align}`} role="dialog" aria-label={ref.title}>
+          <span className="cite-popover-head">
+            <span className="cite-popover-venue">
+              {ref.venue} · {ref.year}
+            </span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setOpen(false)}
+              aria-label="Close citation"
+            >
+              <X size={13} />
+            </button>
+          </span>
+          <span className="cite-popover-title">{ref.title}</span>
+          <span className="cite-popover-authors">{ref.authors}</span>
+          <span className="cite-popover-note">{ref.note}</span>
+          <span className="cite-popover-foot">
+            <a
+              href={ref.url}
+              target="_blank"
+              rel="noreferrer"
+              className="cite-popover-link"
+            >
+              <span>Open source</span>
+              <ExternalLink size={11} />
+            </a>
+          </span>
+        </span>
+      )}
+    </span>
+  );
+};
+
+export const ReferencesList: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
+  <ol className={`ref-list ${compact ? 'compact' : ''}`}>
+    {REFERENCES.map((ref, idx) => (
+      <li key={ref.id} id={`ref-${ref.id}`} className="ref-item">
+        <span className="ref-num tabular">{String(idx + 1).padStart(2, '0')}</span>
+        <div className="ref-body">
+          <a href={ref.url} target="_blank" rel="noreferrer" className="ref-title-link">
+            <span>{ref.title}</span>
+            <ExternalLink size={11} style={{ flexShrink: 0 }} />
+          </a>
+          <div className="ref-meta">
+            {ref.authors} ({ref.year}). {ref.venue}.
+          </div>
+          {!compact && <div className="ref-note">{ref.note}</div>}
+        </div>
+      </li>
+    ))}
+  </ol>
+);
 
 export const GlossaryDrawer: React.FC = () => {
   const { glossaryOpen, closeGlossary, glossaryQuery, setGlossaryQuery } = useExplainer();
@@ -265,6 +428,7 @@ export const GlossaryDrawer: React.FC = () => {
     if (!q) return GLOSSARY;
     return GLOSSARY.filter(
       (g) =>
+        g.id.toLowerCase().includes(q) ||
         g.term.toLowerCase().includes(q) ||
         g.definition.toLowerCase().includes(q) ||
         (g.aliases ?? []).some((a) => a.toLowerCase().includes(q))
@@ -316,22 +480,39 @@ export const GlossaryDrawer: React.FC = () => {
           {filtered.length === 0 ? (
             <div style={{ color: 'var(--ink-muted)', fontSize: 13 }}>No matching terms found.</div>
           ) : (
-            filtered.map((entry) => (
-              <div key={entry.id} className="glossary-item">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-                  <strong>{entry.term}</strong>
-                  {entry.symbol && (
-                    <span style={{ fontSize: 12.5, color: 'var(--c-looped)' }}>
-                      <Tex tex={entry.symbol} />
-                    </span>
-                  )}
+            filtered.map((entry) => {
+              const ref = entry.refId ? findReference(entry.refId) : undefined;
+              return (
+                <div key={entry.id} className="glossary-item">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+                    <strong>{entry.term}</strong>
+                    {entry.symbol && (
+                      <span style={{ fontSize: 12.5, color: 'var(--c-looped)' }}>
+                        <Tex tex={entry.symbol} />
+                      </span>
+                    )}
+                  </div>
+                  <p>{entry.definition}</p>
+                  <div className="glossary-links">
+                    <a href={`#${entry.sectionId}`} onClick={closeGlossary} className="glossary-jump">
+                      See in {entry.sectionLabel} →
+                    </a>
+                    {ref && (
+                      <a
+                        href={ref.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="glossary-ref-link"
+                        title={ref.title}
+                      >
+                        <span>{ref.shortLabel}</span>
+                        <ExternalLink size={10} />
+                      </a>
+                    )}
+                  </div>
                 </div>
-                <p>{entry.definition}</p>
-                <a href={`#${entry.sectionId}`} onClick={closeGlossary} className="glossary-jump">
-                  See in {entry.sectionLabel} →
-                </a>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </aside>

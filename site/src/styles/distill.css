@@ -1609,3 +1609,378 @@ code {
   color: var(--ink-muted);
   margin: 0 0 8px;
 }
+
+.footer-refs {
+  max-width: var(--plate-width);
+  margin: 28px auto 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+
+.footer-refs h4 {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+  margin: 0 0 12px;
+}
+
+/* ---------- Inline Glossary Hover Preview & Drawer Reference Links ---------- */
+.term-wrap {
+  position: relative;
+  display: inline;
+}
+
+.term-tooltip {
+  position: absolute;
+  top: calc(100% + 7px);
+  z-index: 62;
+  width: min(305px, calc(100vw - 32px));
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  box-shadow: 0 12px 28px rgba(21, 24, 33, 0.12);
+  font-family: var(--font-sans);
+  font-size: 12.2px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  text-align: left;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.term-tooltip.align-center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.term-tooltip.align-left {
+  left: 0;
+}
+
+.term-tooltip.align-right {
+  right: 0;
+}
+
+.term-tooltip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.term-tooltip-head strong {
+  font-size: 12.6px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.term-tooltip-sym {
+  font-size: 11.4px;
+  color: var(--c-looped);
+}
+
+.term-tooltip-def {
+  display: block;
+  color: var(--ink-secondary);
+}
+
+.term-tooltip-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  color: var(--ink-muted);
+}
+
+.glossary-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.glossary-ref-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.6px;
+  color: var(--ink-secondary);
+  text-decoration: none;
+  border-bottom: 1px solid var(--border-strong);
+  padding-bottom: 1px;
+}
+
+.glossary-ref-link:hover {
+  color: var(--c-looped);
+  border-bottom-color: var(--c-looped);
+  text-decoration: none;
+}
+
+/* ---------- Inline Citations & Popover ---------- */
+.cite-wrap {
+  position: relative;
+  display: inline;
+}
+
+.cite-chip {
+  display: inline;
+  padding: 1px 5px;
+  margin: 0 1px;
+  border: 1px solid rgba(29, 78, 216, 0.22);
+  border-radius: 4px;
+  background: rgba(29, 78, 216, 0.055);
+  font-family: var(--font-mono);
+  font-size: 0.75em;
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.25;
+  color: var(--c-looped);
+  cursor: pointer;
+  white-space: nowrap;
+  vertical-align: 0.05em;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.cite-chip:hover,
+.cite-chip.open {
+  background: var(--c-looped-soft);
+  border-color: var(--c-looped);
+  color: var(--c-looped);
+}
+
+.cite-popover {
+  position: absolute;
+  top: calc(100% + 7px);
+  z-index: 65;
+  width: min(335px, calc(100vw - 32px));
+  padding: 11px 13px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  box-shadow: 0 14px 32px rgba(21, 24, 33, 0.13);
+  font-family: var(--font-sans);
+  font-size: 12.2px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cite-popover.align-center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.cite-popover.align-left {
+  left: 0;
+}
+
+.cite-popover.align-right {
+  right: 0;
+}
+
+.cite-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cite-popover-venue {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-looped);
+}
+
+.cite-popover-title {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.cite-popover-authors {
+  display: block;
+  font-size: 11.6px;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+
+.cite-popover-note {
+  display: block;
+  padding-top: 4px;
+  font-size: 12.1px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.cite-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border);
+}
+
+.cite-popover-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--c-looped);
+  text-decoration: none;
+}
+
+.cite-popover-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Numbered References Bibliography ---------- */
+.ref-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px 24px;
+}
+
+.ref-list.compact {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.ref-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ref-num {
+  font-family: var(--font-mono);
+  font-size: 10.4px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.ref-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ref-title-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 12.6px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ref-title-link:hover {
+  color: var(--c-looped);
+  text-decoration: underline;
+}
+
+.ref-meta {
+  font-size: 11.6px;
+  line-height: 1.42;
+  color: var(--ink-muted);
+}
+
+.ref-note {
+  font-size: 11.8px;
+  line-height: 1.46;
+  color: var(--ink-secondary);
+}
+
+/* ---------- Compact Non-Boxy Concept Visual Plates ---------- */
+.concept-plate {
+  margin: 22px 0 28px;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  font-family: var(--font-sans);
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.concept-plate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.concept-plate-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.concept-plate-kicker {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-looped);
+}
+
+.concept-plate-title {
+  font-size: 14.2px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.concept-plate-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.concept-plate-caption {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.54;
+  color: var(--ink-secondary);
+}
+
