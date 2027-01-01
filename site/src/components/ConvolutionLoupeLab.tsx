@@ -139,6 +139,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
   const [activeMission, setActiveMission] = useState<string | undefined>(undefined);
   const [normArch, setNormArch] = useState<'cnn' | 'vit'>('cnn');
   const [normStep, setNormStep] = useState(8);
+  const [activePipeStage, setActivePipeStage] = useState<number>(1);
   const [photoGray, setPhotoGray] = useState<Float32Array | null>(null);
   const [imgObj, setImgObj] = useState<HTMLImageElement | null>(null);
 
@@ -397,6 +398,62 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     1
   );
 
+  const cnnSubsteps = internals?.models['iso_cnn_looped_1x8']?.substepNorms ?? [];
+  const pipeNorms = cnnSubsteps[Math.min(steps - 1, Math.max(0, cnnSubsteps.length - 1))] ?? {};
+  const pipeMaxNorm = Math.max(
+    pipeNorms.hIn ?? 1,
+    pipeNorms.afterInject ?? 1,
+    pipeNorms.afterSpatial ?? 1,
+    pipeNorms.afterMlp ?? 1,
+    pipeNorms.scaledDelta ?? 1,
+    1
+  );
+  const pipeHIn = pipeNorms.hIn;
+  const pipeRelStepPct =
+    pipeHIn && pipeNorms.scaledDelta !== undefined
+      ? ((pipeNorms.scaledDelta / Math.max(pipeHIn, 1e-4)) * 100).toFixed(1)
+      : null;
+
+  const pipelineStages = [
+    {
+      title: '1. Blend [hₜ₋₁, x₀]',
+      shape: '(192, 16, 16)',
+      normLabel: '‖uₜ‖₂',
+      normVal: pipeNorms.afterInject,
+      color: PALETTE.recall,
+      softBg: PALETTE.recallSoft,
+      detail: `Concatenates hₜ₋₁ (${pipeHIn !== undefined ? `‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)}` : 'n/a'}) with fixed stem x₀ into (384, 16, 16), then projects via 1×1 conv to (192, 16, 16) with mean L2 norm ${pipeNorms.afterInject !== undefined ? pipeNorms.afterInject.toFixed(1) : 'n/a'}. Trained static weight share on x₀ is ${(trainedAlpha * 100).toFixed(1)}% (controlled by Input Recall α below).`,
+    },
+    {
+      title: '2. 5×5 DWConv',
+      shape: '(192, 16, 16)',
+      normLabel: '‖dw‖₂',
+      normVal: pipeNorms.afterSpatial,
+      color: PALETTE.cnn,
+      softBg: PALETTE.cnnSoft,
+      detail: `Applies one 5×5 depthwise spatial kernel per channel across the 16×16 grid (mean L2 norm ${pipeNorms.afterSpatial !== undefined ? pipeNorms.afterSpatial.toFixed(1) : 'n/a'} at pass t = ${steps}). The 1-channel patch × kernel simulator below isolates this spatial filter.`,
+    },
+    {
+      title: '3. Channel MLP',
+      shape: '(192, 16, 16)',
+      normLabel: '‖mlp‖₂',
+      normVal: pipeNorms.afterMlp,
+      color: PALETTE.ochre,
+      softBg: PALETTE.ochreSoft,
+      detail: `Runs LayerNorm and a pointwise 192 → 768 → 192 GELU MLP at every spatial cell (mean L2 norm ${pipeNorms.afterMlp !== undefined ? pipeNorms.afterMlp.toFixed(1) : 'n/a'}). Channels mix at each coordinate independently while spatial shape stays (192, 16, 16).`,
+    },
+    {
+      title: '4. hₜ₋₁ + γ⊙Δ',
+      shape: '(192, 16, 16)',
+      normLabel: '‖γ⊙Δ‖₂',
+      normVal: pipeNorms.scaledDelta,
+      color: PALETTE.vit,
+      softBg: PALETTE.vitSoft,
+      detail: `Multiplies the MLP update by learned LayerScale gain γ ≈ ${trainedGamma.toFixed(2)} (mean L2 norm ${pipeNorms.scaledDelta !== undefined ? pipeNorms.scaledDelta.toFixed(1) : 'n/a'}${pipeRelStepPct ? `, ${pipeRelStepPct}% of incoming ‖hₜ₋₁‖` : ''}) and adds it back to hₜ₋₁ (modeled by Residual Scale γ below).`,
+    },
+  ];
+  const selectedPipeStage = pipelineStages[activePipeStage] ?? pipelineStages[0];
+
   if (!internals) {
     return (
       <EditorialStage label="Lab 3" title="Iterating a 5×5 Depthwise Filter">
@@ -438,6 +495,142 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
       {mode === 'loupe' ? (
         <div>
+          {/* Always-visible 4-Stage ConvNeXt Block Pipeline Strip */}
+          <div
+            style={{
+              paddingBottom: 14,
+              marginBottom: 16,
+              borderBottom: `1px solid ${PALETTE.border}`,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                gap: '4px 12px',
+                marginBottom: 8,
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 600, color: PALETTE.ink }}>
+                4-Stage ConvNeXt Block Pipeline · Tensor{' '}
+                <code style={{ fontSize: 11 }}>(192, 16, 16)</code>
+              </span>
+              <span
+                className="tabular"
+                style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, color: PALETTE.inkMuted }}
+              >
+                Measured checkpoint norms at pass t = {steps}
+                {pipeHIn !== undefined ? ` (incoming ‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)})` : ''}
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+                gap: 8,
+                marginBottom: 8,
+              }}
+            >
+              {pipelineStages.map((st, idx) => {
+                const isSel = activePipeStage === idx;
+                const pct = st.normVal !== undefined ? Math.min(100, (st.normVal / pipeMaxNorm) * 100) : 0;
+                return (
+                  <button
+                    key={st.title}
+                    type="button"
+                    aria-pressed={isSel}
+                    onClick={() => {
+                      markExplored('sec-kernel');
+                      setActivePipeStage(idx);
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      borderRadius: 6,
+                      border: `1.5px solid ${isSel ? st.color : PALETTE.border}`,
+                      background: isSel ? st.softBg : PALETTE.surface,
+                      cursor: 'pointer',
+                      transition: 'border-color 0.12s, background 0.12s',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 11.6,
+                        fontWeight: 600,
+                        color: isSel ? st.color : PALETTE.ink,
+                      }}
+                    >
+                      <span>{st.title}</span>
+                      {idx < 3 && (
+                        <span style={{ color: PALETTE.inkMuted, fontWeight: 400 }} aria-hidden="true">
+                          →
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className="tabular"
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        marginTop: 4,
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: 10.2,
+                        color: PALETTE.inkMuted,
+                      }}
+                    >
+                      <span>{st.shape}</span>
+                      <strong style={{ color: isSel ? st.color : PALETTE.ink }}>
+                        {st.normLabel} = {st.normVal !== undefined ? st.normVal.toFixed(1) : 'n/a'}
+                      </strong>
+                    </div>
+                    <div
+                      style={{
+                        height: 4,
+                        width: '100%',
+                        background: PALETTE.surfaceDeep,
+                        borderRadius: 999,
+                        overflow: 'hidden',
+                        marginTop: 6,
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${pct.toFixed(1)}%`,
+                          background: st.color,
+                          borderRadius: 999,
+                          transition: 'width 0.2s ease',
+                        }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              style={{
+                borderLeft: `3px solid ${selectedPipeStage.color}`,
+                background: PALETTE.paperTop,
+                borderRadius: '0 5px 5px 0',
+                padding: '7px 11px',
+                fontSize: 12,
+                lineHeight: 1.5,
+                color: PALETTE.inkSecondary,
+              }}
+            >
+              <strong style={{ color: PALETTE.ink }}>{selectedPipeStage.title}:</strong> {selectedPipeStage.detail}
+            </div>
+          </div>
+
           {/* Source Switcher + Kernel Presets */}
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>

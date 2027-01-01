@@ -28,6 +28,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
   const [ablTab, setAblTab] = useState<'norm' | 'injection' | 'supervision'>('norm');
   const [hoveredAbl, setHoveredAbl] = useState<string | null>(null);
   const [bnStep, setBnStep] = useState(8);
+  const [showLnRef, setShowLnRef] = useState(true);
   const [exitStep, setExitStep] = useState(4);
 
   const models = benchmarks?.models ?? [];
@@ -358,20 +359,58 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
           <div className="panel-rule-left">
             {ablTab === 'norm' && (
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
                   <span style={{ fontSize: 12, fontWeight: 600 }}>Shared BatchNorm Statistics at t = {bnStep}</span>
                   <input type="range" min={1} max={Math.max(1, bnStds.length)} value={bnStep} onChange={(e) => { markExplored('sec-traps'); setBnStep(Number(e.target.value)); }} style={{ width: 110, accentColor: PALETTE.vit }} />
                 </div>
-                <svg viewBox="0 0 360 155" style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.paperTop, border: `1px solid ${PALETTE.border}`, borderRadius: 6 }}>
-                  <path d={gaussianPath(meanOfMeans, meanOfStds, -4, 4, 360, 155)} fill="rgba(185,28,28,0.08)" stroke={PALETTE.danger} strokeWidth={1.8} strokeDasharray="4 3" />
-                  {bnStds.length > 0 && (
-                    <path d={gaussianPath(bnMeans[bnStep - 1] ?? 0, bnStds[bnStep - 1] ?? 1, -4, 4, 360, 155)} fill="rgba(29,78,216,0.16)" stroke={PALETTE.cnn} strokeWidth={2.2} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 11.4,
+                      color: showLnRef ? PALETTE.recall : PALETTE.inkSecondary,
+                      fontWeight: showLnRef ? 600 : 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showLnRef}
+                      onChange={(e) => {
+                        markExplored('sec-traps');
+                        setShowLnRef(e.target.checked);
+                      }}
+                      style={{ accentColor: PALETTE.recall, cursor: 'pointer' }}
+                    />
+                    <span>Show LayerNorm reference</span>
+                  </label>
+                  {showLnRef && (
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.recall }}>
+                      LN: μ = 0.0, σ = 1.0
+                    </span>
                   )}
-                  <text x={12} y={16} fontSize={9.5} fill={PALETTE.danger} fontFamily="var(--font-mono)">-- Frozen stats (σ={meanOfStds.toFixed(2)})</text>
-                  <text x={348} y={16} textAnchor="end" fontSize={9.5} fill={PALETTE.cnn} fontFamily="var(--font-mono)">Pass {bnStep} (σ={(bnStds[bnStep - 1] ?? 1).toFixed(2)})</text>
+                </div>
+                <svg viewBox="0 0 360 158" style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.paperTop, border: `1px solid ${PALETTE.border}`, borderRadius: 6 }}>
+                  <line x1={180} y1={24} x2={180} y2={142} stroke={PALETTE.borderStrong} strokeWidth={0.9} strokeDasharray="2 3" />
+                  <path d={gaussianPath(meanOfMeans, meanOfStds, -4, 4, 360, 158)} fill="rgba(185,28,28,0.08)" stroke={PALETTE.danger} strokeWidth={1.8} strokeDasharray="4 3" />
+                  {bnStds.length > 0 && (
+                    <path d={gaussianPath(bnMeans[bnStep - 1] ?? 0, bnStds[bnStep - 1] ?? 1, -4, 4, 360, 158)} fill="rgba(29,78,216,0.16)" stroke={PALETTE.cnn} strokeWidth={2.2} />
+                  )}
+                  {showLnRef && (
+                    <path d={gaussianPath(0.0, 1.0, -4, 4, 360, 158)} fill="none" stroke={PALETTE.recall} strokeWidth={2.1} strokeDasharray="6 3" />
+                  )}
+                  <text x={10} y={16} fontSize={9.4} fill={PALETTE.danger} fontFamily="var(--font-mono)">-- Frozen BN (σ={meanOfStds.toFixed(2)})</text>
+                  <text x={350} y={16} textAnchor="end" fontSize={9.4} fill={PALETTE.cnn} fontFamily="var(--font-mono)">Pass {bnStep} BN (σ={(bnStds[bnStep - 1] ?? 1).toFixed(2)})</text>
+                  {showLnRef && (
+                    <text x={180} y={152} textAnchor="middle" fontSize={9.2} fontWeight={600} fill={PALETTE.recall} fontFamily="var(--font-mono)">
+                      -- LayerNorm unit normal (μ=0.0, σ=1.0 at every pass)
+                    </text>
+                  )}
                 </svg>
                 <p style={{ fontSize: 12, color: PALETTE.inkSecondary, margin: '8px 0 0' }}>
-                  A single shared BatchNorm averages statistics across all 8 passes into one set of running estimates. At pass 4, accuracy drops from 84.2% to 73.1% (−11.1 pts).
+                  A single shared BatchNorm averages statistics across all 8 passes into one set of running estimates. At pass 4, accuracy drops from 84.2% to 73.1% (−11.1 pts). LayerNorm re-normalizes each sample independently at every pass, so μ stays at 0.0 and σ stays at 1.0.
                 </p>
               </div>
             )}

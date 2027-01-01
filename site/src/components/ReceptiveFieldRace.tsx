@@ -26,7 +26,7 @@ const FAMILIES: {
     key: 'iso_cnn',
     label: 'Looped ConvNeXt CNN',
     color: PALETTE.cnn,
-    gridDesc: '16×16 fixed grid',
+    gridDesc: '16×16×192 isotropic grid',
     ruleDesc: '5×5 kernel (+2 cells each pass)',
     benchId: 'iso_cnn_looped_1x8',
     deepId: 'iso_cnn_deep',
@@ -44,7 +44,7 @@ const FAMILIES: {
     key: 'pyr_resnet',
     label: 'Pyramidal Looped ResNet',
     color: PALETTE.recall,
-    gridDesc: '32→16→8 stages',
+    gridDesc: '32→16→8 per-stage loops',
     ruleDesc: '3×3 kernel + stage downsampling',
     benchId: 'pyr_resnet_looped',
     deepId: 'pyr_resnet_normal',
@@ -401,7 +401,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
       }
       caption={
         <>
-          Amber pin <strong>A</strong> and dark/green pin <strong>B</strong> are draggable on either grid. The shaded region shows the cells reachable from A at pass <code>t</code>.
+          Amber pin <strong>A</strong> and dark/green pin <strong>B</strong> are draggable on either grid. The shaded region shows the cells reachable from A at pass <code>t</code> on the shared 16×16 isotropic grid; use <strong>Add Pyramidal ResNet</strong> to compare per-stage 32→16→8 looping.
           <br />
           <MathDrawerTrigger label="Show receptive field equations" title="Receptive Field Growth Formulas">
             <p>

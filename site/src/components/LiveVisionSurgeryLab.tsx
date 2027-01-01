@@ -599,6 +599,244 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
         </label>
       </div>
 
+      {/* Live Interactive Split-ONNX Execution Pipeline */}
+      <div style={{ marginBottom: 16, paddingBottom: 12, borderBottom: `1px solid ${PALETTE.border}` }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, fontWeight: 600, color: PALETTE.inkSecondary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Split-ONNX Execution Graph (click x₀ wire to cycle recall)
+          </span>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: isRunning ? PALETTE.cnn : PALETTE.inkMuted }}>
+            {isRunning ? 'Executing WASM sessions...' : `T = ${steps} passes · γ = ${gammaScale.toFixed(1)}× · x₀ ${cutStep === 0 ? 'active' : `zeroed t > ${cutStep}`}`}
+          </span>
+        </div>
+        <svg
+          viewBox="0 0 880 124"
+          style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surface }}
+          role="img"
+          aria-label="Interactive split-ONNX execution pipeline from 128x128 input through stem, clickable x0 recall wire, looped step session, and head to logits"
+        >
+          <defs>
+            <marker id="onnx-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill={PALETTE.inkSecondary} />
+            </marker>
+            <marker id="onnx-arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill={PALETTE.recall} />
+            </marker>
+            <marker id="onnx-arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill={PALETTE.danger} />
+            </marker>
+            <marker id="onnx-arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill={PALETTE.cnn} />
+            </marker>
+          </defs>
+
+          {/* [Input 128x128] */}
+          <rect
+            x={8}
+            y={46}
+            width={108}
+            height={48}
+            rx={6}
+            fill={editedPixels ? 'rgba(180, 83, 9, 0.08)' : PALETTE.paperTop}
+            stroke={editedPixels ? PALETTE.ochre : PALETTE.borderStrong}
+            strokeWidth={1.5}
+          />
+          <text x={62} y={66} textAnchor="middle" fontSize={11} fontWeight={600} fill={PALETTE.ink}>
+            Input 128×128
+          </text>
+          <text x={62} y={82} textAnchor="middle" fontSize={9.4} fill={editedPixels ? PALETTE.ochre : PALETTE.inkMuted} fontFamily="var(--font-mono)">
+            {editedPixels ? 'masked tensor' : '3×128×128'}
+          </text>
+
+          <line x1={116} y1={70} x2={138} y2={70} stroke={PALETTE.inkSecondary} strokeWidth={1.5} markerEnd="url(#onnx-arr)" />
+
+          {/* stem.onnx */}
+          <rect
+            x={142}
+            y={46}
+            width={92}
+            height={48}
+            rx={6}
+            fill={PALETTE.surface}
+            stroke={isRunning ? PALETTE.cnn : PALETTE.borderStrong}
+            strokeWidth={isRunning ? 1.8 : 1.4}
+          />
+          <text x={188} y={66} textAnchor="middle" fontSize={10.6} fontWeight={600} fill={PALETTE.ink} fontFamily="var(--font-mono)">
+            stem.onnx
+          </text>
+          <text x={188} y={82} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+            run 1×
+          </text>
+
+          <line x1={234} y1={70} x2={256} y2={70} stroke={PALETTE.inkSecondary} strokeWidth={1.5} markerEnd="url(#onnx-arr)" />
+
+          {/* [x0] */}
+          <rect
+            x={260}
+            y={48}
+            width={50}
+            height={44}
+            rx={6}
+            fill="rgba(21, 128, 61, 0.09)"
+            stroke={PALETTE.recall}
+            strokeWidth={1.6}
+          />
+          <text x={285} y={67} textAnchor="middle" fontSize={11.5} fontWeight={700} fill={PALETTE.recall} fontFamily="var(--font-mono)">
+            x₀
+          </text>
+          <text x={285} y={81} textAnchor="middle" fontSize={8.8} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+            16×16
+          </text>
+
+          {/* Clickable x0 Recall Wire Switch */}
+          <g
+            role="button"
+            tabIndex={0}
+            aria-label={`Cycle x0 recall wire, currently ${cutStep === 0 ? 'Active' : `Zero t greater than ${cutStep}`}`}
+            style={{ cursor: 'pointer' }}
+            onClick={() => {
+              markExplored('sec-surgery');
+              setCutStep((cur) => (cur === 0 ? 1 : cur === 1 ? 4 : 0));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                markExplored('sec-surgery');
+                setCutStep((cur) => (cur === 0 ? 1 : cur === 1 ? 4 : 0));
+              }
+            }}
+          >
+            {/* Generous hit target */}
+            <rect x={310} y={36} width={150} height={66} fill="transparent" />
+
+            {cutStep === 0 ? (
+              <line
+                x1={310}
+                y1={70}
+                x2={456}
+                y2={70}
+                stroke={PALETTE.recall}
+                strokeWidth={2.4}
+                markerEnd="url(#onnx-arr-green)"
+              />
+            ) : (
+              <>
+                <line x1={310} y1={70} x2={374} y2={70} stroke={PALETTE.danger} strokeWidth={2.2} strokeDasharray="5 3" />
+                <line x1={394} y1={70} x2={456} y2={70} stroke={PALETTE.danger} strokeWidth={2.2} strokeDasharray="5 3" markerEnd="url(#onnx-arr-red)" />
+                {/* Open switch gap slashes */}
+                <line x1={374} y1={63} x2={384} y2={77} stroke={PALETTE.danger} strokeWidth={2.2} />
+                <line x1={384} y1={63} x2={394} y2={77} stroke={PALETTE.danger} strokeWidth={2.2} />
+              </>
+            )}
+
+            {/* Clickable status badge */}
+            <rect
+              x={324}
+              y={40}
+              width={118}
+              height={20}
+              rx={10}
+              fill={cutStep === 0 ? 'rgba(21, 128, 61, 0.12)' : 'rgba(185, 28, 28, 0.10)'}
+              stroke={cutStep === 0 ? PALETTE.recall : PALETTE.danger}
+              strokeWidth={1.2}
+            />
+            <text
+              x={383}
+              y={53.5}
+              textAnchor="middle"
+              fontSize={9.6}
+              fontWeight={700}
+              fill={cutStep === 0 ? PALETTE.recall : PALETTE.danger}
+              fontFamily="var(--font-mono)"
+            >
+              {cutStep === 0 ? 'x₀ wire: Active' : `x₀: Zero t > ${cutStep}`}
+            </text>
+            <text x={383} y={92} textAnchor="middle" fontSize={8.8} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+              click wire to switch
+            </text>
+          </g>
+
+          {/* Recurrent feedback arc above step.onnx */}
+          <path
+            d="M 606 44 C 606 18, 496 18, 496 42"
+            fill="none"
+            stroke={PALETTE.cnn}
+            strokeWidth={isRunning ? 2.4 : 1.7}
+            strokeDasharray={isRunning ? '4 2' : 'none'}
+            markerEnd="url(#onnx-arr-blue)"
+          />
+          <text x={551} y={13} textAnchor="middle" fontSize={9.6} fontWeight={600} fill={PALETTE.cnn} fontFamily="var(--font-mono)">
+            loop hₜ₋₁ → hₜ ({steps}×)
+          </text>
+
+          {/* [step.onnx x T (scale gamma)] */}
+          <rect
+            x={462}
+            y={44}
+            width={178}
+            height={52}
+            rx={7}
+            fill={isRunning ? 'rgba(29, 78, 216, 0.14)' : 'rgba(29, 78, 216, 0.07)'}
+            stroke={gammaScale !== 1.0 ? PALETTE.ochre : PALETTE.cnn}
+            strokeWidth={isRunning ? 2.2 : 1.8}
+          />
+          <text x={551} y={65} textAnchor="middle" fontSize={11.2} fontWeight={700} fill={PALETTE.cnn} fontFamily="var(--font-mono)">
+            step.onnx × {steps}
+          </text>
+          <text
+            x={551}
+            y={83}
+            textAnchor="middle"
+            fontSize={9.8}
+            fontWeight={gammaScale !== 1.0 ? 700 : 500}
+            fill={gammaScale !== 1.0 ? PALETTE.ochre : PALETTE.inkSecondary}
+            fontFamily="var(--font-mono)"
+          >
+            scale γ = {gammaScale.toFixed(1)}×
+          </text>
+
+          <line x1={640} y1={70} x2={662} y2={70} stroke={PALETTE.inkSecondary} strokeWidth={1.5} markerEnd="url(#onnx-arr)" />
+
+          {/* head.onnx */}
+          <rect
+            x={666}
+            y={46}
+            width={90}
+            height={48}
+            rx={6}
+            fill={PALETTE.surface}
+            stroke={isRunning ? PALETTE.cnn : PALETTE.borderStrong}
+            strokeWidth={isRunning ? 1.8 : 1.4}
+          />
+          <text x={711} y={66} textAnchor="middle" fontSize={10.6} fontWeight={600} fill={PALETTE.ink} fontFamily="var(--font-mono)">
+            head.onnx
+          </text>
+          <text x={711} y={82} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+            pool + linear
+          </text>
+
+          <line x1={756} y1={70} x2={778} y2={70} stroke={PALETTE.inkSecondary} strokeWidth={1.5} markerEnd="url(#onnx-arr)" />
+
+          {/* [Logits] */}
+          <rect
+            x={782}
+            y={46}
+            width={90}
+            height={48}
+            rx={6}
+            fill={PALETTE.paperTop}
+            stroke={isRunning ? PALETTE.cnn : PALETTE.borderStrong}
+            strokeWidth={1.5}
+          />
+          <text x={827} y={66} textAnchor="middle" fontSize={11} fontWeight={600} fill={PALETTE.ink}>
+            Logits
+          </text>
+          <text x={827} y={82} textAnchor="middle" fontSize={9.2} fill={isRunning ? PALETTE.cnn : PALETTE.recall} fontFamily="var(--font-mono)">
+            {isRunning ? 'updating' : '10 classes'}
+          </text>
+        </svg>
+      </div>
+
       {/* 3 Synchronized Paintable Canvases + Before/After Probability Bars */}
       <div className="grid-3" style={{ alignItems: 'start' }}>
         <div>

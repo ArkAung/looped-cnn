@@ -562,21 +562,48 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               Linear CKA Similarity (hover cells)
             </div>
             {cka.length > 0 && (
-              <div
-                style={{ display: 'grid', gridTemplateColumns: `repeat(${cka.length}, 1fr)`, gap: 1, maxWidth: 196 }}
-                onMouseLeave={() => setHoverCka(null)}
-              >
-                {cka.flatMap((row, i) =>
-                  row.map((val, j) => (
-                    <div
-                      key={`${i}-${j}`}
-                      onMouseEnter={() => setHoverCka([i, j])}
-                      style={{ aspectRatio: '1/1', background: `rgba(29,78,216,${Math.max(0.06, val)})` }}
-                      title={`CKA(t=${i + 1}, t=${j + 1}) = ${val.toFixed(3)}`}
-                    />
-                  ))
-                )}
-              </div>
+              <>
+                <div
+                  style={{ display: 'grid', gridTemplateColumns: `repeat(${cka.length}, 1fr)`, gap: 1, maxWidth: 196 }}
+                  onMouseLeave={() => setHoverCka(null)}
+                >
+                  {cka.flatMap((row, i) =>
+                    row.map((val, j) => (
+                      <div
+                        key={`${i}-${j}`}
+                        onMouseEnter={() => setHoverCka([i, j])}
+                        style={{ aspectRatio: '1/1', background: `rgba(29,78,216,${Math.max(0.06, val)})` }}
+                        title={`CKA(t=${i + 1}, t=${j + 1}) = ${val.toFixed(3)}`}
+                      />
+                    ))
+                  )}
+                </div>
+                <div style={{ maxWidth: 224, marginTop: 7 }}>
+                  <div
+                    style={{
+                      height: 7,
+                      borderRadius: 3,
+                      border: `1px solid ${PALETTE.border}`,
+                      background: 'linear-gradient(90deg, rgba(29,78,216,0.06) 0%, rgba(29,78,216,1) 100%)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: 8.9,
+                      color: PALETTE.inkMuted,
+                      marginTop: 3,
+                    }}
+                  >
+                    <span>0.0 orthogonal</span>
+                    <span>→ 1.0 identical geometry</span>
+                  </div>
+                </div>
+              </>
             )}
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
               {hoverCka
