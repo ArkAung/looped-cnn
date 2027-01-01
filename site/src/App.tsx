@@ -10,15 +10,23 @@ import {
 } from './types/data';
 import { ExplainerProvider, useExplainer } from './context/ExplainerContext';
 import {
+  Cite,
   GlossaryDrawer,
   MathDrawerPanel,
   NavItem,
   PredictGate,
+  ReferencesList,
   SidebarNav,
   Term,
   TopNavBar,
 } from './components/EditorialChrome';
 import { Tex } from './components/Math';
+import { StudyOverviewDiagram, TensorShapeLoopVisual } from './components/ConceptVisualsEarly';
+import {
+  DetachedWarmupVisual,
+  GridScalingEquivarianceVisual,
+  RayDriftVectorVisual,
+} from './components/ConceptVisualsLate';
 import { FoldedLoopPlayground } from './components/FoldedLoopPlayground';
 import { ReceptiveFieldRace } from './components/ReceptiveFieldRace';
 import { ConvolutionLoupeLab } from './components/ConvolutionLoupeLab';
@@ -162,12 +170,14 @@ function ExplainerApp() {
                 Standard vision networks gain accuracy by stacking distinct layers, each with its own learned weights. Making a network four times deeper requires roughly four times as many parameters, which quickly multiplies memory cost when weights sit inside large blocks.
               </p>
               <p>
-                Looped language models, including Universal Transformers, Deep Equilibrium Models, and Huginn, explore an alternative: train one reusable block and apply it repeatedly to a hidden state. Testing that same idea in 2D vision raises two practical questions. First, when we fold an image network into one shared block, how much accuracy remains and how do its activations evolve from pass to pass? Second, does a local convolutional block behave differently inside a loop than a global Vision Transformer block?
+                Looped language models, including Universal Transformers <Cite id="dehghani2019" />, Deep Equilibrium Models <Cite id="bai2019" />, and Huginn <Cite id="geiping2025" />, explore an alternative: train one reusable block and apply it repeatedly to a hidden state. Testing that same idea in 2D vision raises two practical questions. First, when we fold an image network into one shared block, how much accuracy remains and how do its activations evolve from pass to pass? Second, does a local convolutional block behave differently inside a loop than a global <Term id="vision-transformer">Vision Transformer</Term> <Cite id="dosovitskiy2020" /> block?
               </p>
               <p>
-                To answer both questions with measured data, we trained paired unrolled and looped CNNs and ViTs on Imagenette (10 classes at 128×128, 8 passes), exported their weights and intermediate activations, and built a 2D shortest-path maze test where problem size can grow past training depth. The sections below walk from the basic parameter trade-off to spatial reach, single-filter mechanics, internal trajectories, causal interventions, extrapolation past pass 8, training ablations, and grid scaling.
+                To answer both questions with measured data, we trained paired unrolled and looped CNNs and ViTs on <Term id="imagenette">Imagenette</Term> <Cite id="imagenette" /> (10 classes at 128×128, 8 passes), exported their weights and intermediate activations, and built a 2D shortest-path maze test where problem size can grow past training depth. The sections below walk from the basic parameter trade-off to spatial reach, single-filter mechanics, internal trajectories, causal interventions, extrapolation past pass 8, training ablations, and grid scaling.
               </p>
             </section>
+
+            <StudyOverviewDiagram benchmarks={act1} mazes={act2} />
 
             {/* 01 · Shared Weights */}
             <section className="prose">
@@ -180,7 +190,7 @@ function ExplainerApp() {
                 An unrolled 8-layer network stores eight separate weight sets (<Tex tex="\theta_1 \dots \theta_8" />), so each layer specializes for one depth. A <Term id="looped-architecture">looped architecture</Term> replaces that stack with one block <Tex tex="f_\theta" /> and feeds each output back into the block input for 8 passes: <Tex tex="h_t = f_\theta(h_{t-1}, x_0)" />.
               </p>
               <p>
-                The second argument, <Tex tex="x_0" />, plays a distinct role. The entry <Term id="stem">stem</Term> produces those initial spatial features from the raw photograph once, and a skip connection supplies <Tex tex="x_0" /> on every iteration as a steady reference. Without it, repeated updates drift away from fine spatial structure. In Lab 1, switch between the 8-layer stack and the folded block to compare parameter storage against sequential compute passes, then move across passes 1 through 8 on the <strong>English springer</strong> photo.
+                The second argument, <Tex tex="x_0" />, plays a distinct role. The entry <Term id="stem">stem</Term> produces those initial spatial features from the raw photograph once, and a <Term id="skip-connection">skip connection</Term> <Cite id="he2016" /> supplies <Tex tex="x_0" /> on every iteration as a steady reference. Without it, repeated updates drift away from fine spatial structure. In Lab 1, switch between the 8-layer stack and the folded block to compare parameter storage against sequential compute passes, then move across passes 1 through 8 on the <strong>English springer</strong> photo.
               </p>
             </section>
 
@@ -203,8 +213,13 @@ function ExplainerApp() {
                 How does a local 5×5 block cover an entire image?
               </h2>
               <p>
-                Feeding a block output back into its own input requires matching tensor shapes in height, width, and channels. Vision Transformers preserve a uniform 16×16 grid of patches throughout the network (<Term id="isotropic">isotropic</Term>), whereas pyramidal CNNs downsample spatial dimensions across stages (32→16→8). Our primary looped CNN uses an isotropic 16×16 grid with a 5×5 depthwise kernel so both models operate on identical grid geometry.
+                Feeding a block output back into its own input requires matching tensor shapes in height, width, and channels. Vision Transformers preserve a uniform 16×16 grid of patches throughout the network (<Term id="isotropic">isotropic</Term>), whereas <Term id="pyramidal-cnn">pyramidal CNNs</Term> downsample spatial dimensions across stages (32→16→8). Our primary looped CNN uses an isotropic 16×16 grid with a 5×5 depthwise kernel so both models operate on identical grid geometry.
               </p>
+            </section>
+
+            <TensorShapeLoopVisual />
+
+            <section className="prose">
               <p>
                 The <Term id="receptive-field">receptive field</Term> behaves differently across the two blocks. On pass 1, a 5×5 convolutional cell only combines neighbors within 2 cells in each direction. Each extra loop widens that square outward by 2 cells per side. By contrast, <Term id="self-attention">self-attention</Term> computes scores across every pair of patches on pass 1. Place pins <strong>A</strong> and <strong>B</strong> on opposite corners below, step from pass 1 to pass 8, and toggle the measured gradient ERF to compare theoretical bounds with trained sensitivity.
               </p>
@@ -214,7 +229,7 @@ function ExplainerApp() {
 
             <section className="prose">
               <p>
-                Lab 2 highlights two facts about spatial reach inside a loop. First, extra passes perform different jobs in the two families. When pins <strong>A</strong> and <strong>B</strong> sit 11 grid cells apart at opposite corners, the looped CNN needs 6 passes before information from one corner can reach the other. The looped ViT links them on pass 1 and uses passes 2 through 8 to refine pairwise weights across the grid. Second, switching on the measured gradient <Term id="erf">ERF</Term> (<Tex tex="|\partial h_t[8,8]/\partial x|" />) shows that even when the theoretical square covers the whole canvas, trained sensitivity stays concentrated on the object and central neighborhood.
+                Lab 2 highlights two facts about spatial reach inside a loop. First, extra passes perform different jobs in the two families. When pins <strong>A</strong> and <strong>B</strong> sit 11 grid cells apart (<Term id="chebyshev-distance">Chebyshev distance</Term>) at opposite corners, the looped CNN needs 6 passes before information from one corner can reach the other. The looped ViT links them on pass 1 and uses passes 2 through 8 to refine pairwise weights across the grid. Second, switching on the measured gradient <Term id="erf">ERF</Term> <Cite id="luo2016" /> (<Tex tex="|\partial h_t[8,8]/\partial x|" />) shows that even when the theoretical square covers the whole canvas, trained sensitivity stays concentrated on the object and central neighborhood.
               </p>
               <p>
                 Spatial reach tells us how far signals travel across passes, yet it leaves an implementation question open. In an unrolled 8-layer CNN, layer 1 learns low-level edge detectors while layer 8 learns broader part detectors. When a looped CNN must apply one bank of 5×5 filters on every pass, how do those weights look, and what stops repeated filtering from blurring the image or blowing up activation magnitudes?
@@ -229,7 +244,7 @@ function ExplainerApp() {
                 Iterating a single 5×5 depthwise filter
               </h2>
               <p>
-                Each pass of our looped <Term id="convnext">ConvNeXt block</Term> follows four operations. It blends the previous hidden state <Tex tex="h_{t-1}" /> with stem features <Tex tex="x_0" /> through <Term id="input-injection">input recall</Term> (parameterized here by <strong>Input Recall (α)</strong>), applies a per-channel 5×5 <Term id="depthwise-conv">depthwise convolution</Term>, mixes channels inside an MLP, and adds the result back scaled by a small learned <Term id="layerscale">LayerScale</Term> gain <Tex tex="\gamma" /> (<strong>Residual Scale (γ)</strong>).
+                Each pass of our looped <Term id="convnext">ConvNeXt block</Term> <Cite id="liu2022" /> follows four operations. It blends the previous hidden state <Tex tex="h_{t-1}" /> with stem features <Tex tex="x_0" /> through <Term id="input-injection">input recall</Term> (parameterized here by <strong>Input Recall (α)</strong>), applies a per-channel 5×5 <Term id="depthwise-conv">depthwise convolution</Term>, mixes channels inside a <Term id="channel-mlp">channel MLP</Term>, and adds the result back scaled by a small learned <Term id="layerscale">LayerScale</Term> <Cite id="touvron2021" /> gain <Tex tex="\gamma" /> (<strong>Residual Scale (γ)</strong>).
               </p>
               <p>
                 The interactive figure below strips that block down to one grayscale channel so the mechanics stay legible. Load the <strong>Vertical Edge</strong> pattern and place the 5×5 box across the boundary to inspect the elementwise patch-times-kernel products. Then lower <strong>Input Recall (α)</strong> toward zero to observe edge drift without <Tex tex="x_0" />, and raise <strong>Residual Scale (γ)</strong> to see state energy amplify when updates are scaled too large.
@@ -255,10 +270,10 @@ function ExplainerApp() {
                 Comparing looped CNN and ViT trajectories
               </h2>
               <p>
-                Lab 4 locks both trained models to the same input photograph, patch coordinate, and pass index. The <strong>Spatial Focus</strong> view overlays the CNN&apos;s local neighborhood and per-step change sparkline beside the ViT&apos;s single-step <Term id="self-attention">self-attention</Term> <Tex tex="A_t" />, multi-hop <Term id="attention-rollout">attention rollout</Term> <Tex tex="\tilde{A}_t" />, and shift <Tex tex="A_8 - A_1" />.
+                Lab 4 locks both trained models to the same input photograph, patch coordinate, and pass index. The <strong>Spatial Focus</strong> view overlays the CNN&apos;s local neighborhood and per-step change sparkline beside the ViT&apos;s single-step <Term id="self-attention">self-attention</Term> <Tex tex="A_t" />, multi-hop <Term id="attention-rollout">attention rollout</Term> <Cite id="abnar2020" /> <Tex tex="\tilde{A}_t" />, and shift <Tex tex="A_8 - A_1" />.
               </p>
               <p>
-                Two additional views expose what the representations carry. <strong>Patch Logits</strong> applies the <Term id="spatial-logit-lens">Spatial Logit Lens</Term> before global pooling to map which locations already favor the true class. <strong>Channels &amp; Attention Heads</strong> shows globally normalized channel maps and tracks each ViT head&apos;s mean attention distance across passes 1 to 16.
+                Two additional views expose what the representations carry. <strong>Patch Logits</strong> applies the <Term id="spatial-logit-lens">Spatial Logit Lens</Term> <Cite id="nostalgebraist2020" /> before <Term id="global-avg-pool">global pooling</Term> to map which locations already favor the true class. <strong>Channels &amp; Attention Heads</strong> shows globally normalized channel maps and tracks each ViT head&apos;s mean attention distance across passes 1 to 16.
               </p>
             </section>
 
@@ -266,7 +281,7 @@ function ExplainerApp() {
 
             <section className="prose">
               <p>
-                Comparing both models side by side clarifies how their inductive biases shape iterative refinement. In the looped CNN, early updates cluster along local edges and positive patch logits spread outward as the receptive field widens. In the looped ViT, all 6 attention heads reuse one set of Q, K, and V projection matrices on every pass. Even so, the head-distance chart indicates that individual heads shift between tighter local focus and broader global mixing as the token representations change with <Tex tex="t" />.
+                Comparing both models side by side clarifies how their <Term id="inductive-bias">inductive biases</Term> shape iterative refinement. In the looped CNN, early updates cluster along local edges and positive patch logits spread outward as the receptive field widens. In the looped ViT, all 6 attention heads reuse one set of Q, K, and V projection matrices on every pass. Even so, the head-distance chart indicates that individual heads shift between tighter local focus and broader global mixing as the token representations change with <Tex tex="t" />.
               </p>
               <p>
                 Internal activations and attention arcs still measure correlation inside an undisturbed forward pass. They cannot verify whether a bright patch or the <Tex tex="x_0" /> recall branch is causally necessary for the final prediction. To test dependency directly, we need to alter the pixels or zero internal pathways mid-loop and observe how class probabilities respond.
@@ -281,7 +296,7 @@ function ExplainerApp() {
                 What happens when input regions or recall pathways are ablated?
               </h2>
               <p>
-                Both looped models are exported as three separate ONNX graphs (<code>stem</code>, <code>step</code>, and <code>head</code>) and executed locally in the browser via WebAssembly. Because the browser runs the loop one pass at a time, we can intervene between iterations without retraining.
+                Both looped models are exported as three separate <Term id="onnx-wasm">ONNX graphs</Term> (<code>stem</code>, <code>step</code>, and <code>head</code>) and executed locally in the browser via WebAssembly <Cite id="onnxruntime" />. Because the browser runs the loop one pass at a time, we can intervene between iterations without retraining.
               </p>
               <p>
                 Paint over any region of the image, upload a custom photo, disable <Tex tex="x_0" /> recall after pass 1 or pass 4, or rescale <Tex tex="\gamma" />. Small delta numbers next to each probability bar report the exact change in percentage points relative to the clean 8-pass baseline.
@@ -357,13 +372,26 @@ function ExplainerApp() {
 
             <section className="prose">
               <p>
-                Past pass 8, validation accuracy drops 12.1 points on the looped CNN (84.1% to 72.0%) and 16.6 points on the looped ViT (77.4% to 60.8%). At first glance, the <strong>Relative Residual</strong> plot (<Tex tex="\|\Delta h_t\|_2 / \|h_t\|_2" />) can mislead: it decays smoothly toward zero, which resembles convergence to a <Term id="fixed-point">fixed point</Term>.
+                Past pass 8, validation accuracy drops 12.1 points on the looped CNN (84.1% to 72.0%) and 16.6 points on the looped ViT (77.4% to 60.8%), while prediction <Term id="entropy">entropy</Term> climbs and cross-pass <Term id="linear-cka">Linear CKA</Term> <Cite id="kornblith2019" /> drops below its pass-8 alignment. At first glance, the <strong>Relative Residual</strong> plot (<Tex tex="\|\Delta h_t\|_2 / \|h_t\|_2" />) can mislead: it decays smoothly toward zero, which resembles convergence to a <Term id="fixed-point">fixed point</Term>.
               </p>
               <p>
                 Switching to <strong>Raw State Norm</strong> reveals <Term id="linear-ray-drift">linear ray drift</Term>. The per-step update norm <Tex tex="\|\Delta h_t\|_2" /> remains roughly constant (around 30 on the CNN), while the cumulative state norm <Tex tex="\|h_t\|_2" /> grows linearly from 65 at pass 1 to 549 at pass 24. A constant numerator divided by a linearly growing denominator falls like <Tex tex="1/t" /> even as the state keeps moving. Meanwhile, concatenating an expanding <Tex tex="h_{t-1}" /> with fixed-norm <Tex tex="x_0" /> dilutes the effective share of <Tex tex="x_0" /> from 51.6% down to 10.6%.
               </p>
+            </section>
+
+            <RayDriftVectorVisual />
+
+            <section className="prose">
               <p>
-                To test that diagnosis, we retrained the looped CNN with <Term id="pre-norm-inject">pre-normalized recall</Term> (<Tex tex="[\mathrm{LN}(h_{t-1}),\, \mathrm{LN}(x_0)]" />) and <Term id="detached-warmup">detached random warm-up</Term>. Effective <Tex tex="x_0" /> share holds near 46.3% through pass 24, and the extrapolation drop shrinks from −12.1 points to −1.8 points (82.5% to 80.7%). Extrapolation stability is only half the engineering picture, though: we still need to compare parameter savings against compute across all eight vision models and check which training mistakes break looped models within their 8-pass budget.
+                To test that diagnosis, we retrained the looped CNN with <Term id="pre-norm-inject">pre-normalized recall</Term> (<Tex tex="[\mathrm{LN}(h_{t-1}),\, \mathrm{LN}(x_0)]" />) and <Term id="detached-warmup">detached random warm-up</Term> <Cite id="bansal2022" />. Effective <Tex tex="x_0" /> share holds near 46.3% through pass 24, and the extrapolation drop shrinks from −12.1 points to −1.8 points (82.5% to 80.7%).
+              </p>
+            </section>
+
+            <DetachedWarmupVisual />
+
+            <section className="prose">
+              <p>
+                Extrapolation stability covers passes 9 through 24, yet we still need to compare parameter savings against compute across all eight vision models and check which training choices break looped models within their 8-pass budget.
               </p>
             </section>
 
@@ -375,7 +403,7 @@ function ExplainerApp() {
                 Parameter savings and training failure modes
               </h2>
               <p>
-                The scatter plot in Lab 7 compares all eight Imagenette models by parameter count and <Term id="flops">FLOPs</Term>, alongside a breakdown of how many parameters sit inside each model&apos;s stem versus its shared block. Underneath the frontier plot, an ablation suite isolates three core choices on the looped ConvNeXt baseline: LayerNorm versus shared BatchNorm2d, <Tex tex="x_0" /> input injection, and <Term id="progressive-supervision">progressive supervision</Term> on intermediate passes.
+                The scatter plot in Lab 7 compares all eight Imagenette models by parameter count and <Term id="flops">FLOPs</Term>, alongside a breakdown of how many parameters sit inside each model&apos;s stem versus its shared block. Underneath the frontier plot, an ablation suite isolates three core choices on the looped ConvNeXt baseline: <Term id="layernorm">LayerNorm</Term> <Cite id="ba2016" /> versus <Term id="batchnorm-trap">shared BatchNorm2d</Term> <Cite id="ioffe2015" />, <Tex tex="x_0" /> input injection, and <Term id="progressive-supervision">progressive supervision</Term> on intermediate passes.
               </p>
             </section>
 
@@ -450,7 +478,7 @@ function ExplainerApp() {
                 Do extra passes generalize to larger unseen grids?
               </h2>
               <p>
-                Finding the shortest path through a 2D maze requires propagating connectivity along winding corridors whose lengths grow with grid size. A fixed-depth network has a rigid ceiling on how far information can travel in one forward pass, whereas a recurrent <Term id="translation-equivariance">translation-equivariant</Term> block can run additional passes at test time.
+                Finding the shortest path through a 2D maze <Cite id="schwarzschild2021" /> requires propagating connectivity along winding corridors whose lengths grow with grid size. A fixed-depth network has a rigid ceiling on how far information can travel in one forward pass, whereas a recurrent <Term id="translation-equivariance">translation-equivariant</Term> block can run additional passes at test time.
               </p>
               <p>
                 We trained three models exclusively on small <code>9×9</code> and <code>13×13</code> mazes (20 passes): a 2.28M-parameter fixed 20-layer CNN, a 133K-parameter looped Recall CNN with <Term id="detached-warmup">detached random warm-up</Term>, and a 52K-parameter looped ViT. In Lab 8, switch to an unseen <code>21×21</code> grid, draw detour walls, and compare perturbing the hidden state <Tex tex="h_t" /> at step 15 against zeroing the <Tex tex="x_0" /> maze input at step 12.
@@ -498,6 +526,11 @@ function ExplainerApp() {
               <p>
                 On seen <code>13×13</code> mazes, both CNNs reach 100% exact match. On larger unseen grids, the fixed 20-layer CNN drops to 68.5% on <code>19×19</code> and 27.0% on <code>25×25</code> because its layer count cannot cover longer corridor paths. By running 40 to 80 passes, the 17× smaller looped Recall CNN reaches 92.5% on <code>19×19</code> and 66.5% on <code>25×25</code>. The looped ViT stops at 2.0% on <code>13×13</code> and 0.0% on larger grids because global patch attention lacks convolutional translation equivariance.
               </p>
+            </section>
+
+            <GridScalingEquivarianceVisual />
+
+            <section className="prose">
               <p>
                 The mid-loop interventions also resolve the open question about <Tex tex="x_0" /> recall from Section 07. Injecting heavy Gaussian noise into <Tex tex="h_t" /> at step 15 produces a brief spike on the delta curve, yet the looped CNN recovers the exact path because the clean maze walls stay accessible through <Tex tex="x_0" />. Zeroing <Tex tex="x_0" /> at step 12 removes the layout and degrades the path. Taken together, the natural-image benchmarks, norm diagnostics, and maze evaluations define clear boundaries for when weight-tied iteration helps.
               </p>
@@ -565,22 +598,16 @@ function ExplainerApp() {
               </p>
             </div>
             <div>
-              <h4>Key References</h4>
-              <ul style={{ margin: 0, paddingLeft: 16 }}>
-                <li>Dehghani et al. (2019), <em>Universal Transformers</em></li>
-                <li>Bai et al. (2019), <em>Deep Equilibrium Models</em></li>
-                <li>Schwarzschild et al. (2021), <em>Can You Learn an Algorithm?</em></li>
-                <li>Bansal et al. (2022), <em>End-to-end Algorithm Synthesis with Recurrent Networks</em></li>
-                <li>Geiping et al. (2025), <em>Huginn (Scaling Up Test-Time Compute with Latent Reasoning)</em></li>
-              </ul>
-            </div>
-            <div>
               <h4>Open Source</h4>
               <p style={{ margin: 0 }}>
                 Code, Colab Pro notebooks, Kaggle 2-GPU scripts, and split ONNX weights:{' '}
                 <a href={REPO_URL}>{REPO_URL.replace('https://', '')}</a>
               </p>
             </div>
+          </div>
+          <div id="references" className="footer-refs">
+            <h4>References</h4>
+            <ReferencesList />
           </div>
         </footer>
       </div>
