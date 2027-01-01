@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronDown, List, Search, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Check, ChevronDown, ExternalLink, Github, Menu, Search, Sparkles, X } from 'lucide-react';
 import { useExplainer } from '../context/ExplainerContext';
 import { GLOSSARY, findGlossaryEntry } from '../data/glossary';
 import { Tex } from './Math';
@@ -10,10 +10,136 @@ export interface NavItem {
   label: string;
 }
 
-export const TopNavBar: React.FC<{ items: NavItem[] }> = ({ items }) => {
+const REPO_URL = 'https://github.com/ArkAung/looped-cnn';
+const COLAB_BASE = 'https://colab.research.google.com/github/ArkAung/looped-cnn/blob/main/notebooks';
+
+export const BrandMark: React.FC = () => (
+  <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <rect x="2" y="2" width="24" height="24" rx="7" fill="#eff4ff" stroke="#1d4ed8" strokeWidth="1.6" />
+    <path
+      d="M19 14a5 5 0 1 1-1.46-3.54"
+      fill="none"
+      stroke="#1d4ed8"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+    />
+    <path d="M18.6 7.5l.6 3.5-3.4-.5" fill="none" stroke="#1d4ed8" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="14" cy="14" r="1.8" fill="#15803d" />
+  </svg>
+);
+
+export const SidebarNav: React.FC<{
+  items: NavItem[];
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}> = ({ items, mobileOpen, onCloseMobile }) => {
+  const { activeSection, exploredSections, openGlossary } = useExplainer();
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onCloseMobile]);
+
+  const content = (
+    <div className="sidebar-inner">
+      <div className="sidebar-brand-row">
+        <a href="#top" className="sidebar-brand" onClick={onCloseMobile}>
+          <BrandMark />
+          <span>Looped Vision</span>
+        </a>
+        {mobileOpen && (
+          <button type="button" className="icon-btn" onClick={onCloseMobile} aria-label="Close chapters">
+            <X size={16} />
+          </button>
+        )}
+      </div>
+
+      <div className="sidebar-kicker">
+        <span>Contents</span>
+        <span className="tabular">{exploredSections.length}/{items.length} played</span>
+      </div>
+
+      <nav aria-label="Chapter contents" className="sidebar-nav-list">
+        {items.map((it) => {
+          const isActive = it.id === activeSection;
+          const isDone = exploredSections.includes(it.id);
+          return (
+            <a
+              key={it.id}
+              href={`#${it.id}`}
+              className={`sidebar-link ${isActive ? 'active' : ''}`}
+              onClick={onCloseMobile}
+            >
+              <span className="sidebar-num">{it.short}</span>
+              <span className="sidebar-label">{it.label}</span>
+              {isDone && (
+                <span className="sidebar-done" title="Explored" aria-label="Explored">
+                  <Check size={11} strokeWidth={2.5} />
+                </span>
+              )}
+            </a>
+          );
+        })}
+      </nav>
+
+      <div className="sidebar-foot">
+        <button
+          type="button"
+          className="sidebar-foot-btn"
+          onClick={() => {
+            onCloseMobile();
+            openGlossary('');
+          }}
+        >
+          <BookOpen size={13} />
+          <span>Glossary ({GLOSSARY.length} terms)</span>
+        </button>
+        <a href={REPO_URL} target="_blank" rel="noreferrer" className="sidebar-foot-link">
+          <Github size={13} />
+          <span>Source code</span>
+          <ExternalLink size={10} />
+        </a>
+        <a
+          href={`${COLAB_BASE}/01_act1_imagenette.ipynb`}
+          target="_blank"
+          rel="noreferrer"
+          className="sidebar-foot-link"
+        >
+          <span>Colab notebooks</span>
+          <ExternalLink size={10} />
+        </a>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="sidebar-desktop" aria-label="Textbook navigation">
+        {content}
+      </aside>
+      {mobileOpen && (
+        <div className="sidebar-backdrop" onClick={onCloseMobile} role="presentation">
+          <aside className="sidebar-drawer" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Chapters">
+            {content}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+};
+
+export const TopNavBar: React.FC<{
+  items: NavItem[];
+  onOpenMobileSidebar: () => void;
+}> = ({ items, onOpenMobileSidebar }) => {
   const { activeSection, openGlossary } = useExplainer();
   const [menuOpen, setMenuOpen] = useState(false);
   const [progress, setProgress] = useState(0);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -25,25 +151,54 @@ export const TopNavBar: React.FC<{ items: NavItem[] }> = ({ items }) => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const current = items.find((i) => i.id === activeSection) ?? items[0];
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onClickOut = (e: MouseEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onClickOut);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onClickOut);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const currentIdx = Math.max(0, items.findIndex((i) => i.id === activeSection));
+  const current = items[currentIdx] ?? items[0];
 
   return (
     <header className="top-nav">
       <div className="top-nav-inner">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-          <a href="#top" className="top-nav-brand">
-            Looped Vision
-          </a>
-          <div style={{ position: 'relative' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <button
+            type="button"
+            className="top-nav-mobile-btn"
+            onClick={onOpenMobileSidebar}
+            aria-label="Open chapters"
+          >
+            <Menu size={16} />
+          </button>
+          <div ref={menuWrapRef} style={{ position: 'relative', minWidth: 0 }}>
             <button
               type="button"
               className="top-nav-btn"
               onClick={() => setMenuOpen((o) => !o)}
               aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              style={{ minWidth: 0 }}
             >
-              <List size={13} />
+              <span className="top-nav-short" style={{ color: 'var(--c-looped)', fontWeight: 600 }}>
+                {current?.short}
+              </span>
+              <span style={{ color: 'var(--border-strong)' }}>/</span>
               <span className="top-nav-crumb">{current?.label ?? 'Contents'}</span>
-              <ChevronDown size={12} />
+              <ChevronDown size={12} style={{ flexShrink: 0 }} />
             </button>
             {menuOpen && (
               <div className="top-nav-menu" role="menu">
@@ -51,6 +206,7 @@ export const TopNavBar: React.FC<{ items: NavItem[] }> = ({ items }) => {
                   <a
                     key={it.id}
                     href={`#${it.id}`}
+                    role="menuitem"
                     className={it.id === activeSection ? 'active' : undefined}
                     onClick={() => setMenuOpen(false)}
                   >
@@ -62,11 +218,14 @@ export const TopNavBar: React.FC<{ items: NavItem[] }> = ({ items }) => {
             )}
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <button type="button" className="top-nav-btn" onClick={() => openGlossary('')}>
             <BookOpen size={13} />
             <span>Glossary</span>
           </button>
+          <span className="top-nav-step tabular">
+            {currentIdx + 1} / {items.length}
+          </span>
         </div>
       </div>
       <div className="top-nav-progress" style={{ width: `${(progress * 100).toFixed(1)}%` }} />
@@ -125,7 +284,11 @@ export const GlossaryDrawer: React.FC = () => {
         <div className="drawer-head">
           <div>
             <div className="drawer-kicker">Reference Glossary</div>
-            <div className="drawer-title">{GLOSSARY.length} core concepts</div>
+            <div className="drawer-title">
+              {filtered.length === GLOSSARY.length
+                ? `${GLOSSARY.length} core concepts`
+                : `Showing ${filtered.length} of ${GLOSSARY.length} concepts`}
+            </div>
           </div>
           <button type="button" className="icon-btn" onClick={closeGlossary} aria-label="Close glossary">
             <X size={16} />
@@ -133,7 +296,7 @@ export const GlossaryDrawer: React.FC = () => {
         </div>
 
         <div className="drawer-search-wrap">
-          <Search size={14} color="#6d6e76" />
+          <Search size={14} color="#6b7280" />
           <input
             type="text"
             value={glossaryQuery}
@@ -164,11 +327,7 @@ export const GlossaryDrawer: React.FC = () => {
                   )}
                 </div>
                 <p>{entry.definition}</p>
-                <a
-                  href={`#${entry.sectionId}`}
-                  onClick={closeGlossary}
-                  className="glossary-jump"
-                >
+                <a href={`#${entry.sectionId}`} onClick={closeGlossary} className="glossary-jump">
                   See in {entry.sectionLabel} →
                 </a>
               </div>
@@ -233,6 +392,94 @@ export const MathDrawerTrigger: React.FC<{
     </button>
   );
 };
+
+export interface MissionItem {
+  id: string;
+  label: string;
+  onClick: () => void;
+}
+
+export const GuidedMissions: React.FC<{
+  missions: MissionItem[];
+  activeId?: string;
+  sectionId?: string;
+}> = ({ missions, activeId, sectionId }) => {
+  const { markExplored } = useExplainer();
+  return (
+    <div className="mission-bar">
+      <span className="mission-kicker">
+        <Sparkles size={11} /> Try this
+      </span>
+      <div className="mission-chips">
+        {missions.map((m, idx) => (
+          <button
+            key={m.id}
+            type="button"
+            className={`mission-chip ${activeId === m.id ? 'active' : ''}`}
+            onClick={() => {
+              if (sectionId) markExplored(sectionId);
+              m.onClick();
+            }}
+          >
+            <span className="mission-num">{idx + 1}</span>
+            <span>{m.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const LiveTakeaway: React.FC<{
+  tone?: 'blue' | 'terracotta' | 'viridian' | 'ochre' | 'danger';
+  children: React.ReactNode;
+}> = ({ tone = 'blue', children }) => (
+  <div className={`live-takeaway ${tone}`}>
+    <span className="live-takeaway-label">What you are seeing</span>
+    <span className="live-takeaway-text">{children}</span>
+  </div>
+);
+
+export interface ProbEntry {
+  label: string;
+  prob: number;
+  isTrue?: boolean;
+  delta?: number;
+}
+
+export const ProbMeters: React.FC<{
+  entries: ProbEntry[];
+  accent?: string;
+  compact?: boolean;
+}> = ({ entries, accent = 'var(--c-looped)', compact = false }) => (
+  <div className={`prob-meters ${compact ? 'compact' : ''}`}>
+    {entries.map((e, i) => {
+      const pct = Math.max(0, Math.min(100, e.prob * 100));
+      const fill = e.isTrue ? 'var(--c-pyr-looped)' : i === 0 ? accent : '#94a3b8';
+      return (
+        <div key={`${e.label}-${i}`} className="prob-row">
+          <div className="prob-head">
+            <span className={`prob-label ${e.isTrue ? 'is-true' : ''}`}>
+              {e.label} {e.isTrue ? '✓' : ''}
+            </span>
+            <span className="prob-val tabular">
+              {pct.toFixed(0)}%
+              {e.delta !== undefined && Math.abs(e.delta) >= 0.005 && (
+                <span className={`prob-delta ${e.delta > 0 ? 'up' : 'down'}`}>
+                  {e.delta > 0 ? '+' : ''}
+                  {(e.delta * 100).toFixed(0)}
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="prob-track">
+            <div className="prob-fill" style={{ width: `${pct.toFixed(1)}%`, background: fill }} />
+          </div>
+        </div>
+      );
+    })}
+  </div>
+);
 
 export interface PredictOption {
   id: string;
