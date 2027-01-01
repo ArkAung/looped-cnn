@@ -124,7 +124,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
   const [mode, setMode] = useState<'loupe' | 'compare'>('loupe');
   const [source, setSource] = useState<InputSource>('photo');
   const [selectedIdx, setSelectedIdx] = useState(0);
-  const [kernelLabel, setKernelLabel] = useState('Trained Loop #1');
+  const [kernelLabel, setKernelLabel] = useState('Loop Kernel #1');
   const [kernel, setKernel] = useState<number[][]>(() =>
     Array.from({ length: 5 }, (_, r) =>
       Array.from({ length: 5 }, (_, c) => (r === 2 && c === 2 ? 0.6 : -0.15))
@@ -151,7 +151,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     const k = dwKernels[selectedIdx];
     if (k) {
       setKernel(k.map((row) => [...row]));
-      setKernelLabel(`Trained Loop #${selectedIdx + 1}`);
+      setKernelLabel(`Loop Kernel #${selectedIdx + 1}`);
     }
   }, [selectedIdx, dwKernels.length]);
 
@@ -348,7 +348,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
   const missions = [
     {
       id: 'no-anchor',
-      label: 'Cut photo anchor (α = 0, t = 10)',
+      label: 'Zero input recall (α = 0, t = 10)',
       onClick: () => {
         setMode('loupe');
         setAlpha(0);
@@ -360,7 +360,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     },
     {
       id: 'balanced',
-      label: 'Restore trained balance',
+      label: 'Trained α and γ',
       onClick: () => {
         setMode('loupe');
         setAlpha(Number(trainedAlpha.toFixed(2)));
@@ -372,7 +372,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     },
     {
       id: 'overdrive',
-      label: 'Overdrive edit strength (γ = 0.55)',
+      label: 'High residual scale (γ = 0.55)',
       onClick: () => {
         setMode('loupe');
         setAlpha(0.25);
@@ -399,8 +399,8 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
   if (!internals) {
     return (
-      <EditorialStage label="Lab 3" title="Patch × Kernel = Pixel & Loop Simulator">
-        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading trained filter banks...</div>
+      <EditorialStage label="Lab 3" title="Iterating a 5×5 Depthwise Filter">
+        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading filter banks...</div>
       </EditorialStage>
     );
   }
@@ -409,26 +409,26 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     <EditorialStage
       id="fig-anatomy"
       label="Lab 3"
-      title="Build, Edit & Loop a Real 5×5 Filter"
+      title="Iterating a 5×5 Depthwise Filter"
       controls={
         <div className="seg-group" role="tablist">
           <button type="button" className={`seg-btn ${mode === 'loupe' ? 'active' : ''}`} onClick={() => setMode('loupe')}>
             Patch × Kernel Simulator
           </button>
           <button type="button" className={`seg-btn ${mode === 'compare' ? 'active' : ''}`} onClick={() => setMode('compare')}>
-            8-Layer Deep vs. Looped &amp; Norms
+            Deep vs. Looped &amp; Substep Norms
           </button>
         </div>
       }
       caption={
         <>
-          <strong>Transparency note:</strong> The 36 kernels below and all substep norms are real trained PyTorch weights from our Tesla T4 run. The right-hand canvas runs an <strong>interactive 1-channel grayscale simulator</strong> (with bounded <code>tanh</code> updates) so you can build intuition for recall <code>α</code> and edit strength <code>γ</code>. Real 192-channel neural network inference runs live in Chapter 05.
+          The 36 depthwise kernels and all substep norms come from the trained PyTorch checkpoints (Tesla T4). The right canvas runs a <strong>1-channel grayscale simulator</strong> with bounded <code>tanh</code> updates to isolate the effects of input recall <code>α</code> and residual scale <code>γ</code>; full 192-channel ONNX inference is available in Section 05.
           <br />
-          <MathDrawerTrigger label="Peek at block update equations" title="Shared Block Dataflow">
-            <p>Both looped architectures inject fresh stem features <Tex tex="x_0" /> and scale residual updates with LayerScale <Tex tex="\gamma" />:</p>
+          <MathDrawerTrigger label="Show block update equations" title="Shared Block Dataflow">
+            <p>Both looped architectures inject stem features <Tex tex="x_0" /> and scale residual updates with LayerScale <Tex tex="\gamma" />:</p>
             <Tex display tex="u_t = W_{\text{inj}}[h_{t-1};\, x_0], \qquad h_t = h_{t-1} + \gamma \odot \text{MLP}(\text{LN}(\text{Spatial}(u_t)))" />
             <p>
-              Without normalizing <Tex tex="h_{t-1}" /> inside <Tex tex="[h_{t-1};\, x_0]" />, if <Tex tex="\|h_t\|_2" /> grows while <Tex tex="\|x_0\|_2" /> stays fixed, the effective share of fresh image evidence shrinks as <Tex tex="1/t" />.
+              Without normalizing <Tex tex="h_{t-1}" /> inside <Tex tex="[h_{t-1};\, x_0]" />, growth in <Tex tex="\|h_t\|_2" /> relative to fixed <Tex tex="\|x_0\|_2" /> causes the effective share of <Tex tex="x_0" /> to decay as <Tex tex="1/t" />.
             </p>
           </MathDrawerTrigger>
         </>
@@ -443,7 +443,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
             <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>Input:</span>
               {([
-                ['photo', 'Real Photo'],
+                ['photo', 'Photo'],
                 ['edge', 'Vertical Edge'],
                 ['checker', 'Checker'],
                 ['ring', 'Ring'],
@@ -489,7 +489,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                   const k = dwKernels[selectedIdx];
                   if (k) {
                     setKernel(k.map((r) => [...r]));
-                    setKernelLabel(`Trained Loop #${selectedIdx + 1}`);
+                    setKernelLabel(`Loop Kernel #${selectedIdx + 1}`);
                   }
                 }}
               >
@@ -502,9 +502,9 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
           <div className="grid-2" style={{ alignItems: 'start', marginBottom: 16 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-                <span>1. Input ({source === 'photo' ? meta?.trueClass ?? 'photo' : source})</span>
+                <span>Input ({source === 'photo' ? meta?.trueClass ?? 'photo' : source})</span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, fontWeight: 400 }}>
-                  drag 5×5 box · ({loupe[0]}, {loupe[1]})
+                  5×5 loupe · ({loupe[0]}, {loupe[1]})
                 </span>
               </div>
               <canvas
@@ -526,7 +526,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600, marginBottom: 6, gap: 6, flexWrap: 'wrap' }}>
-                <span>3. 1-Channel Loop Output (t = {steps})</span>
+                <span>1-Channel Loop Output (t = {steps})</span>
                 <button
                   type="button"
                   className={`chip-btn ${lockScale ? 'recall-active' : ''}`}
@@ -554,8 +554,8 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                 style={{ width: '100%', maxWidth: 260, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
               />
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, color: outNormRatio > 2.5 ? PALETTE.danger : PALETTE.inkMuted, marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
-                signal strength ‖h‖ / ‖x₀‖ = <strong>{outNormRatio.toFixed(2)}×</strong>
-                {outNormRatio > 2.5 && ' (growing fast!)'}
+                norm ratio ‖h‖ / ‖x₀‖ = <strong>{outNormRatio.toFixed(2)}×</strong>
+                {outNormRatio > 2.5 && ' (diverging)'}
               </div>
             </div>
           </div>
@@ -606,7 +606,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
             <div>
               <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, textAlign: 'center' }}>
-                {kernelLabel} <span style={{ fontWeight: 400, color: PALETTE.inkMuted }}>(drag up/down)</span>
+                {kernelLabel} <span style={{ fontWeight: 400, color: PALETTE.inkMuted }}>(drag cell)</span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 34px)', gap: 2, userSelect: 'none' }}>
                 {kernel.flatMap((row, r) =>
@@ -685,42 +685,42 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                 {patchStats.sum.toFixed(2)}
               </div>
               <div style={{ fontSize: 10.2, color: PALETTE.inkMuted }}>
-                {patchStats.sum > 0.6 ? 'strong positive match' : patchStats.sum < -0.6 ? 'strong negative match' : 'near-neutral cancel'}
+                {patchStats.sum > 0.6 ? 'positive response' : patchStats.sum < -0.6 ? 'negative response' : 'near-zero sum'}
               </div>
             </div>
           </div>
 
-          {/* Plain-Language Physical Valves */}
+          {/* Loop Simulator Parameters */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, padding: '12px 0', borderTop: `1px solid ${PALETTE.border}`, borderBottom: `1px solid ${PALETTE.border}`, marginBottom: 14 }}>
             <label className="slider-wrap" style={{ justifyContent: 'space-between' }}>
               <span>Loops <strong>t = {steps}</strong></span>
               <input type="range" min={1} max={12} value={steps} onChange={(e) => { markExplored('sec-kernel'); setSteps(Number(e.target.value)); }} style={{ width: 118 }} />
             </label>
             <label className="slider-wrap" style={{ justifyContent: 'space-between' }}>
-              <span style={{ color: PALETTE.recall }}>Photo Anchor (α) = <strong>{alpha.toFixed(2)}</strong></span>
+              <span style={{ color: PALETTE.recall }}>Input Recall (α) = <strong>{alpha.toFixed(2)}</strong></span>
               <input type="range" min={0} max={1} step={0.01} value={alpha} onChange={(e) => { markExplored('sec-kernel'); setAlpha(Number(e.target.value)); }} style={{ width: 118, accentColor: PALETTE.recall }} />
             </label>
             <label className="slider-wrap" style={{ justifyContent: 'space-between' }}>
-              <span style={{ color: PALETTE.vit }}>Edit Strength (γ) = <strong>{gamma.toFixed(2)}</strong></span>
+              <span style={{ color: PALETTE.vit }}>Residual Scale (γ) = <strong>{gamma.toFixed(2)}</strong></span>
               <input type="range" min={0.02} max={0.6} step={0.01} value={gamma} onChange={(e) => { markExplored('sec-kernel'); setGamma(Number(e.target.value)); }} style={{ width: 118, accentColor: PALETTE.vit }} />
             </label>
           </div>
 
-          {/* 36 Real Trained 5x5 Kernels Picker */}
+          {/* 36 Trained 5x5 Kernels Picker */}
           <div style={{ fontSize: 11.6, fontWeight: 600, marginBottom: 6 }}>
-            36 Real Trained 5×5 Depthwise Loop Kernels (click any tile to load into the simulator)
+            Trained 5×5 Depthwise Kernels (36 channels, click to load)
           </div>
           <div className="filter-gallery">
             {dwKernels.map((k, idx) => (
               <button
                 key={idx}
                 type="button"
-                className={`filter-tile ${idx === selectedIdx && kernelLabel.startsWith('Trained Loop') ? 'selected' : ''}`}
+                className={`filter-tile ${idx === selectedIdx && kernelLabel.startsWith('Loop Kernel') ? 'selected' : ''}`}
                 onClick={() => {
                   markExplored('sec-kernel');
                   setSelectedIdx(idx);
                 }}
-                title={`Load trained loop kernel #${idx + 1}`}
+                title={`Load kernel #${idx + 1}`}
               >
                 <MiniKernel kernel={k} size={32} />
               </button>
@@ -740,7 +740,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
               </button>
             </div>
             <div className="slider-wrap">
-              <span>Pass <strong>t = {normStep}</strong>/16{normStep > internals.trainSteps ? ' (beyond training)' : ''}</span>
+              <span>Pass <strong>t = {normStep}</strong>/16{normStep > internals.trainSteps ? ' (extrapolated)' : ''}</span>
               <input type="range" min={1} max={16} value={normStep} onChange={(e) => { markExplored('sec-kernel'); setNormStep(Number(e.target.value)); }} style={{ width: 170 }} />
             </div>
           </div>
@@ -748,10 +748,10 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
           <div className="anatomy-bars">
             {[
               { label: '1. Incoming state hₜ₋₁', val: activeNorms.hIn, color: normArch === 'cnn' ? PALETTE.cnn : PALETTE.vit },
-              { label: '2. After x₀ recall mix', val: activeNorms.afterInject, color: PALETTE.recall },
+              { label: '2. After x₀ injection', val: activeNorms.afterInject, color: PALETTE.recall },
               { label: normArch === 'cnn' ? '3. After 5×5 DWConv' : '3. After Self-Attention', val: activeNorms.afterSpatial, color: PALETTE.deep },
               { label: '4. After Channel MLP', val: activeNorms.afterMlp, color: PALETTE.ochre },
-              { label: '5. Scaled edit γ ⊙ Δₜ', val: activeNorms.scaledDelta, color: PALETTE.vit },
+              { label: '5. Scaled update γ ⊙ Δₜ', val: activeNorms.scaledDelta, color: PALETTE.vit },
             ].map((row) => (
               <div key={row.label} className="anatomy-bar-row">
                 <span style={{ fontWeight: 500, color: PALETTE.inkSecondary }}>{row.label}</span>
@@ -779,16 +779,16 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 10.6, color: PALETTE.inkMuted, marginTop: 4 }}>
                 <span>Static weight share on state hₜ₋₁: {(bal.hShare * 100).toFixed(1)}%</span>
-                <span>Static weight share on anchor x₀: {(bal.x0Share * 100).toFixed(1)}%</span>
+                <span>Static weight share on input x₀: {(bal.x0Share * 100).toFixed(1)}%</span>
               </div>
             </div>
           )}
 
-          {/* Deep L1/L4/L8 (clickable!) vs RGB Stem Filters */}
+          {/* Deep L1/L4/L8 (clickable) vs RGB Stem Filters */}
           <div className="grid-2" style={{ alignItems: 'start' }}>
             <div>
               <div style={{ fontSize: 12.2, fontWeight: 600, marginBottom: 6 }}>
-                Standard 8-Layer CNN (click any filter to load into loupe)
+                Standard 8-Layer CNN Kernels (click to load)
               </div>
               {compare?.deepLayers?.filtersByLayer ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
@@ -803,7 +803,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                             key={i}
                             type="button"
                             className="filter-tile"
-                            title={`Load Deep Layer ${layer} kernel #${i + 1} into the simulator`}
+                            title={`Load Layer ${layer} kernel #${i + 1}`}
                             onClick={() => {
                               markExplored('sec-kernel');
                               setKernel(k.map((r) => [...r]));
@@ -844,19 +844,19 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
       <LiveTakeaway tone={outNormRatio > 2.5 ? 'danger' : alpha < 0.08 ? 'ochre' : 'viridian'}>
         {mode === 'compare' ? (
           <>
-            Notice bar <strong>1 (hₜ₋₁)</strong> versus bar <strong>5 (γ ⊙ Δₜ)</strong> at pass <strong>t = {normStep}</strong>. Each loop only nudges the existing state by a fraction of its total length, while the anchor wire keeps reminding the block what the raw photo looked like.
+            At pass <strong>t = {normStep}</strong>, the scaled residual update <strong>γ ⊙ Δₜ</strong> (bar 5) is a small fraction of the incoming state norm <strong>hₜ₋₁</strong> (bar 1), while the <code>x₀</code> injection branch supplies fixed stem features on every iteration.
           </>
         ) : outNormRatio > 2.5 ? (
           <>
-            Signal energy climbed to <strong>{outNormRatio.toFixed(1)}×</strong> of the original input! Because the color scale is locked to pass 1, you can see high edit strength (<strong>γ = {gamma.toFixed(2)}</strong>) saturating the grid. Try lowering γ back toward <strong>{trainedGamma.toFixed(2)}</strong>.
+            The state norm ratio reached <strong>{outNormRatio.toFixed(1)}×</strong> relative to <code>x₀</code>. With the color scale locked to pass 1, a high residual scale (<strong>γ = {gamma.toFixed(2)}</strong>) saturates the output grid; the trained checkpoint uses <strong>γ ≈ {trainedGamma.toFixed(2)}</strong>.
           </>
         ) : alpha < 0.08 ? (
           <>
-            With <strong>Photo Anchor α ≈ 0</strong>, the filter keeps re-reading its own blurred or shifted output instead of the original photo. Slide α up toward <strong>{trainedAlpha.toFixed(2)}</strong> to see crisp object contours snap back.
+            At <strong>Input Recall α = {alpha.toFixed(2)}</strong>, each pass operates mainly on the previous state <code>hₜ₋₁</code>, so spatial edges blur or drift across iterations. Raising <code>α</code> toward the trained share (<strong>{trainedAlpha.toFixed(2)}</strong>) preserves contours from <code>x₀</code>.
           </>
         ) : (
           <>
-            At the current loupe position, the dot product sums to <strong>{patchStats.sum >= 0 ? '+' : ''}{patchStats.sum.toFixed(2)}</strong>. Drag the loupe across a bright edge versus a flat background, or click <strong>Vertical Edge</strong> to watch the red and blue products cancel on uniform regions.
+            At loupe position <strong>({loupe[0]}, {loupe[1]})</strong>, the 5×5 dot product sums to <strong>{patchStats.sum >= 0 ? '+' : ''}{patchStats.sum.toFixed(2)}</strong>. Under zero-mean kernels such as <strong>Vertical Edge</strong>, positive and negative products cancel on uniform regions and add constructively across boundaries.
           </>
         )}
       </LiveTakeaway>

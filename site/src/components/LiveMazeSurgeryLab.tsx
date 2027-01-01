@@ -272,7 +272,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
   const missions = [
     {
       id: 'hard21',
-      label: 'Try a harder 21×21 maze (T = 60)',
+      label: '21×21 unseen maze (T = 60)',
       onClick: () => {
         const nm = generateMazeJS(21);
         mazeRef.current = nm;
@@ -287,7 +287,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'shock',
-      label: 'Shock memory at t = 15 (self-healing)',
+      label: 'Perturb state hₜ at t = 15',
       onClick: () => {
         setCorruptAt(15);
         setCutXAt(0);
@@ -296,7 +296,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'cut',
-      label: 'Cut map wire x₀ at t = 12',
+      label: 'Zero x₀ input at t = 12',
       onClick: () => {
         setCutXAt(12);
         setCorruptAt(0);
@@ -309,7 +309,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     <EditorialStage
       id="fig-live-maze"
       label="Lab 8"
-      title="Live ONNX 2D Maze Test: Edit Walls, Shock Memory, or Cut x₀"
+      title="Client-Side 2D Maze Solver: Edits and Mid-Loop Interventions"
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -348,7 +348,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
       }
       caption={
         <>
-          Both models trained only on <code>9×9</code> and <code>13×13</code> mazes. Paint walls directly on the left maze, move start/goal pins, or click the sparkline to watch the looped model propagate its shortest-path wave across unseen corridor lengths.
+          Both models were trained on <code>9×9</code> and <code>13×13</code> mazes. Editing walls or moving the start and goal cells reruns both ONNX models in the browser; scrubbing the pass slider or clicking the delta curve inspects intermediate states across unseen corridor lengths.
         </>
       }
     >
@@ -401,7 +401,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
               setCorruptAt((c) => (c > 0 ? 0 : 15));
             }}
           >
-            <Zap size={11} /> Shock hₜ at t=15
+            <Zap size={11} /> Perturb hₜ at t=15
           </button>
           <button
             type="button"
@@ -411,7 +411,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
               setCutXAt((c) => (c > 0 ? 0 : 12));
             }}
           >
-            Cut x₀ at t=12
+            Zero x₀ at t=12
           </button>
           <button type="button" className="chip-btn primary" onClick={() => solveLive()} disabled={ortStatus !== 'ready'}>
             <Play size={11} /> {isRunning ? 'Solving...' : 'Solve'}
@@ -463,7 +463,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
 
         <div className="panel-rule-left">
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-            Scrub Pass Trajectory (t = {viewT}/{maxT})
+            Pass Trajectory (t = {viewT}/{maxT})
           </div>
           <label className="slider-wrap" style={{ width: '100%', marginBottom: 8 }}>
             <input type="range" min={1} max={Math.max(1, loopProbs.length)} value={Math.min(viewT, Math.max(1, loopProbs.length))} onChange={(e) => setViewT(Number(e.target.value))} style={{ width: '100%' }} />
@@ -490,7 +490,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
                     <g>
                       <line x1={xOf(corruptAt)} y1={14} x2={xOf(corruptAt)} y2={96} stroke={PALETTE.danger} strokeDasharray="3 2" strokeWidth={1.3} />
                       <text x={Math.min(200, xOf(corruptAt) + 3)} y={11} fontSize={8.6} fontWeight={600} fill={PALETTE.danger} fontFamily="var(--font-mono)">
-                        Shock t={corruptAt}
+                        Noise t={corruptAt}
                       </text>
                     </g>
                   )}
@@ -498,7 +498,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
                     <g>
                       <line x1={xOf(cutXAt)} y1={14} x2={xOf(cutXAt)} y2={96} stroke={PALETTE.ochre} strokeDasharray="3 2" strokeWidth={1.3} />
                       <text x={Math.min(200, xOf(cutXAt) + 3)} y={11} fontSize={8.6} fontWeight={600} fill={PALETTE.ochre} fontFamily="var(--font-mono)">
-                        Cut x₀ t={cutXAt}
+                        Zero x₀ t={cutXAt}
                       </text>
                     </g>
                   )}
@@ -525,20 +525,20 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
       <LiveTakeaway tone={corruptAt > 0 && loopWrong === 0 ? 'viridian' : cutXAt > 0 ? 'ochre' : 'blue'}>
         {corruptAt > 0 ? (
           <>
-            After injecting heavy Gaussian noise at <strong>t = {corruptAt}</strong> (red spike on the sparkline), the 133K-param looped CNN is currently{' '}
-            <strong>{loopWrong === 0 ? 'back to an exact match ✓' : `${loopWrong} cells off`}</strong>. Re-reading the clean map via <code>x₀</code> lets it rebuild the lost path!
+            After adding Gaussian noise (σ = 2.2) to <code>hₜ</code> at <strong>t = {corruptAt}</strong> (red marker on the delta curve), the 133K-parameter looped CNN is currently{' '}
+            <strong>{loopWrong === 0 ? 'at an exact match' : `${loopWrong} cells off`}</strong> at pass <strong>{viewT}</strong>. Continued input recall via <code>x₀</code> supplies the maze geometry on subsequent passes so the predicted path recovers.
           </>
         ) : cutXAt > 0 ? (
           <>
-            With the <strong>x₀ map wire cut at t = {cutXAt}</strong> (amber line), the model can no longer see the walls and its path dissolves ({loopWrong ?? '?'} cells off).
+            With <strong>x₀ zeroed from t = {cutXAt}</strong> (amber marker), the recurrent block loses access to the maze layout and the predicted path degrades ({loopWrong ?? '?'} cells off at pass {viewT}).
           </>
         ) : loopWrong === 0 && (normWrong ?? 0) > 0 ? (
           <>
-            On this <strong>{size}×{size}</strong> maze, the <strong>133K</strong> looped model solved it exactly by running <strong>{maxT} passes</strong>, while the <strong>2.28M</strong> fixed-depth model missed <strong>{normWrong} cells</strong>.
+            On this <strong>{size}×{size}</strong> maze, the <strong>133K</strong> looped model reached an exact match in <strong>{maxT} passes</strong>, while the <strong>2.28M</strong> fixed-depth model missed <strong>{normWrong} cells</strong>.
           </>
         ) : (
           <>
-            Click any <strong>Try this</strong> mission above or draw a longer wall detour on the maze to see when the fixed-depth model runs out of layers while the looped model keeps searching.
+            Select a preset above or draw a longer detour on the left grid to compare both models when the shortest path exceeds the fixed 20-layer receptive field.
           </>
         )}
       </LiveTakeaway>

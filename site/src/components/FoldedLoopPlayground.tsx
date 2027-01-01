@@ -137,7 +137,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
     },
     {
       id: 'curtain',
-      label: 'Compare pass 1 vs. pass 8 flip',
+      label: 'Pass 1 vs. pass 8 flip',
       onClick: () => {
         setPlaying(false);
         setSelectedSampleIdx(1);
@@ -151,7 +151,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
     },
     {
       id: 'vit',
-      label: 'Try Looped ViT on the same photo',
+      label: 'Switch to Looped ViT',
       onClick: () => {
         setPlaying(false);
         setSelectedSampleIdx(1);
@@ -165,30 +165,30 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
   ];
 
   const takeawayText = (() => {
-    if (!meta || !m1 || !m8 || !sMeta) return 'Loading trained model predictions on real Imagenette photographs...';
+    if (!meta || !m1 || !m8 || !sMeta) return 'Loading Imagenette model predictions...';
     if (!folded) {
       return (
         <>
-          In <strong>unrolled mode</strong>, each of the 8 passes uses its own separate box of learned weights
-          ({deepParamsM.toFixed(2)}M parameters total). Click <strong>Fold into 1 Block</strong> to reuse a single set of weights 8 times.
+          In <strong>unrolled mode</strong>, each of the 8 passes applies a separate set of weights
+          ({deepParamsM.toFixed(2)}M parameters total). Selecting <strong>1 Shared Block × 8</strong> reuses one weight set across all 8 passes.
         </>
       );
     }
     if (isFlipped) {
       return (
         <>
-          On <strong>{meta.trueClass}</strong>, one shared {modelKey === 'vit_looped' ? 'ViT' : 'CNN'} block starts off wrong at pass 1 (
-          <strong>{m1.predClass}</strong> {(m1.top3[0].prob * 100).toFixed(0)}%) and revises its own features into the right answer by pass 8 (
-          <strong>{m8.predClass}</strong> {(m8.top3[0].prob * 100).toFixed(0)}%) using{' '}
-          <strong>{savedRatio}× fewer stored weights</strong>.
+          On <strong>{meta.trueClass}</strong>, the shared {modelKey === 'vit_looped' ? 'ViT' : 'CNN'} block predicts{' '}
+          <strong>{m1.predClass}</strong> ({(m1.top3[0].prob * 100).toFixed(0)}%) at pass 1 and updates its features to predict{' '}
+          <strong>{m8.predClass}</strong> ({(m8.top3[0].prob * 100).toFixed(0)}%) by pass 8, using{' '}
+          <strong>{savedRatio}× fewer parameters</strong>.
         </>
       );
     }
     return (
       <>
-        At pass <strong>t = {step}</strong>, the single shared block predicts{' '}
+        At pass <strong>t = {step}</strong>, the shared block predicts{' '}
         <strong>{sMeta.predClass}</strong> ({(sMeta.top3[0].prob * 100).toFixed(0)}%) on{' '}
-        <strong>{meta.trueClass}</strong>. Pick a photo marked <strong>flip</strong> below to watch pass 1 and pass 8 disagree.
+        <strong>{meta.trueClass}</strong>. Thumbnails tagged <strong>flip</strong> show samples whose top class changes between pass 1 and pass 8.
       </>
     );
   })();
@@ -197,7 +197,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
     <EditorialStage
       id="fig-fold"
       label="Lab 1"
-      title="Fold 8 Layers Into 1 Shared Block & Watch a Prediction Evolve"
+      title="Unrolled 8-Layer Stack vs. Single Shared Block"
       controls={
         <div className="ctrl-row">
           <div className="seg-group" role="tablist" aria-label="Architecture mode">
@@ -251,18 +251,18 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
       }
       caption={
         <>
-          Green patches show where the model already finds evidence for <strong>{meta?.trueClass ?? 'the true class'}</strong> before pooling into one final answer.
-          Notice that folding changes <strong>stored memory</strong> ({deepParamsM.toFixed(2)}M → {loopParamsM.toFixed(2)}M), not the number of passes (8).
+          Green shading marks patches with positive pre-pooling logits for <strong>{meta?.trueClass ?? 'the true class'}</strong>.
+          Weight tying reduces stored parameters from {deepParamsM.toFixed(2)}M to {loopParamsM.toFixed(2)}M while keeping all 8 sequential passes.
           <br />
-          <MathDrawerTrigger label="Peek at the loop equation" title="Unrolled vs. Looped Update">
+          <MathDrawerTrigger label="Show loop equations" title="Unrolled vs. Looped Update">
             <p>
-              A standard 8-layer network applies eight different weight sets{' '}
+              A standard 8-layer network applies eight distinct weight sets{' '}
               <Tex tex="\theta_1, \theta_2, \dots, \theta_8" />:
             </p>
             <Tex display tex="h_t = f_{\theta_t}(h_{t-1})" />
             <p>
-              A looped network reuses one shared weight set <Tex tex="\theta" /> and anchors every pass back to the entry features{' '}
-              <Tex tex="x_0" /> from the stem:
+              A looped network reuses one shared weight set <Tex tex="\theta" /> and injects the stem features{' '}
+              <Tex tex="x_0" /> on each pass:
             </p>
             <Tex display tex="h_t = f_{\theta}(h_{t-1},\, x_0), \qquad t = 1, \dots, 8" />
           </MathDrawerTrigger>
@@ -276,10 +276,10 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
             <strong style={{ fontSize: 13 }}>
-              {folded ? 'Looped Architecture (1 reusable block)' : 'Standard Deep Network (8 distinct blocks)'}
+              {folded ? 'Looped Architecture (1 shared block)' : 'Standard Deep Network (8 distinct blocks)'}
             </strong>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: folded ? accent : PALETTE.deep }}>
-              {folded ? `${savedRatio}× fewer weights` : 'full unique depth'}
+              {folded ? `${savedRatio}× fewer parameters` : '8 distinct weight sets'}
             </span>
           </div>
 
@@ -366,10 +366,10 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                   })}
                   <line x1="472" y1="103" x2="492" y2="103" stroke="#64748b" strokeWidth="1.6" markerEnd="url(#fold-arr-gray)" />
                   <text x="288" y="34" textAnchor="middle" fontSize="11.5" fontWeight="600" fill={PALETTE.deep}>
-                    8 different weight matrices (θ₁ ... θ₈) stored in memory
+                    8 distinct weight sets (θ₁ ... θ₈) stored in memory
                   </text>
                   <text x="288" y="172" textAnchor="middle" fontSize="10.5" fill={PALETTE.inkMuted}>
-                    Each box sees the signal once, then passes it to the next distinct box.
+                    Each block processes the tensor once and passes it forward.
                   </text>
                 </>
               ) : (
@@ -381,7 +381,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                     initial h₀ = x₀
                   </text>
 
-                  {/* Green x0 anchor wire under the block */}
+                  {/* Green x0 recall wire under the block */}
                   <path
                     d="M 47 130 L 47 174 L 285 174 L 285 144"
                     fill="none"
@@ -390,9 +390,9 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                     strokeDasharray="5 3"
                     markerEnd="url(#fold-arr-green)"
                   />
-                  <rect x="116" y="162" width="136" height="22" rx="11" fill="#ecfdf5" stroke="#86efac" />
+                  <rect x="104" y="162" width="160" height="22" rx="11" fill="#ecfdf5" stroke="#86efac" />
                   <text x="184" y="176.5" textAnchor="middle" fontSize="9.8" fontWeight="600" fill={PALETTE.recall}>
-                    x₀ photo anchor (every pass)
+                    x₀ input recall (every pass)
                   </text>
 
                   {/* The single shared block */}
@@ -432,7 +432,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                   {/* Exit arrow to Head */}
                   <line x1="358" y1="108" x2="492" y2="108" stroke="#64748b" strokeWidth="1.8" markerEnd="url(#fold-arr-gray)" />
                   <text x="427" y="99" textAnchor="middle" fontSize="9.8" fontFamily="var(--font-mono)" fill={PALETTE.inkSecondary}>
-                    read guess at t={step}
+                    readout at t={step}
                   </text>
                 </>
               )}
@@ -448,7 +448,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
-                Jump to pass:
+                Pass t:
               </span>
               <div className="step-pills">
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((t) => (
@@ -470,11 +470,11 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
             </div>
           </div>
 
-          {/* Memory vs Thinking Time Visual Bars */}
+          {/* Parameters vs Compute Steps Visual Bars */}
           <div className="grid-2" style={{ gap: 16, marginTop: 16, paddingTop: 14, borderTop: `1px solid ${PALETTE.border}` }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
-                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>Memory (stored weights)</span>
+                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>Parameters (stored weights)</span>
                 <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: folded ? accent : PALETTE.deep }}>
                   {(folded ? loopParamsM : deepParamsM).toFixed(2)}M
                 </strong>
@@ -489,12 +489,12 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                 />
               </div>
               <div style={{ fontSize: 10.8, color: PALETTE.inkMuted, marginTop: 3 }}>
-                {folded ? `${savedRatio}× smaller than unrolled 8-layer model` : 'Stores 8 separate copies of the block weights'}
+                {folded ? `${savedRatio}× fewer parameters than the 8-layer stack` : 'Stores 8 separate sets of block weights'}
               </div>
             </div>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
-                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>Thinking time (passes run)</span>
+                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>Compute steps (passes run)</span>
                 <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: PALETTE.ink }}>
                   {step} / 8 passes
                 </strong>
@@ -509,13 +509,13 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                 />
               </div>
               <div style={{ fontSize: 10.8, color: PALETTE.inkMuted, marginTop: 3 }}>
-                Looping saves weights in memory, not compute steps
+                Reduces stored parameters while keeping 8 sequential passes
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right: Real Photo Output (Step View OR Draggable Split Curtain) + Live Top-3 Probability Bars */}
+        {/* Right: Photo Output (Step View OR Draggable Split Curtain) + Live Top-3 Probability Bars */}
         <div className="panel-rule-left">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
             <div className="seg-group" role="tablist" aria-label="Choose model">
@@ -563,7 +563,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
           </div>
 
           {!internals || !meta || !entry || !sMeta || !m1 || !m8 ? (
-            <div style={{ padding: 24, fontSize: 12.5, color: PALETTE.inkMuted }}>Loading real model predictions...</div>
+            <div style={{ padding: 24, fontSize: 12.5, color: PALETTE.inkMuted }}>Loading model predictions...</div>
           ) : (
             <>
               {photoView === 'curtain' ? (
@@ -685,7 +685,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                       markExplored('sec-fold');
                       setSelectedSampleIdx(i);
                     }}
-                    title={`Select ${m.trueClass} across the whole guide`}
+                    title={`Select ${m.trueClass} sample`}
                   >
                     <img src={`${import.meta.env.BASE_URL}${m.imageUrl}`} alt={m.trueClass} style={{ width: 38, height: 38 }} />
                     {m.isFlipCandidate && <span className="flip-pip">flip</span>}

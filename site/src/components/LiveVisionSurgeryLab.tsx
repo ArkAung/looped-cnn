@@ -431,10 +431,10 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
   };
 
   const missions = [
-    { id: 'center', label: 'Hide center of photo', onClick: stampCenterOcclusion },
+    { id: 'center', label: 'Occlude image center', onClick: stampCenterOcclusion },
     {
       id: 'cut1',
-      label: 'Cut x₀ wire after pass 1',
+      label: 'Zero x₀ recall after pass 1',
       onClick: () => {
         setCutStep(1);
         setGammaScale(1.0);
@@ -443,14 +443,14 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'gamma2',
-      label: 'Double edit strength (γ = 2.0×)',
+      label: 'Scale residual γ = 2.0×',
       onClick: () => {
         setCutStep(0);
         setGammaScale(2.0);
         setActiveMission('gamma2');
       },
     },
-    { id: 'reset', label: 'Reset photo & wires', onClick: resetAll },
+    { id: 'reset', label: 'Reset image & controls', onClick: resetAll },
   ];
 
   const paintHandlers = {
@@ -485,22 +485,22 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
     <EditorialStage
       id="fig-surgery"
       label="Lab 5"
-      title="Live Browser ONNX Surgery: Paint Any Canvas or Cut the x₀ Wire"
+      title="Client-Side ONNX Interventions: Occlusion and Recall Ablation"
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
             <button type="button" className={`seg-btn ${brush === 'occlude' ? 'active' : ''}`} onClick={() => setBrush('occlude')}>
-              Gray Cutout
+              Gray Mask
             </button>
             <button type="button" className={`seg-btn ${brush === 'noise' ? 'active' : ''}`} onClick={() => setBrush('noise')}>
-              Static Noise
+              Random Noise
             </button>
             <button type="button" className={`seg-btn ${brush === 'erase' ? 'active' : ''}`} onClick={() => setBrush('erase')}>
               <Eraser size={11} style={{ marginRight: 3, verticalAlign: -1 }} /> Restore
             </button>
           </div>
           <label className="chip-btn" style={{ cursor: 'pointer' }}>
-            <Upload size={11} /> Your Photo
+            <Upload size={11} /> Upload Image
             <input
               type="file"
               accept="image/*"
@@ -521,7 +521,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       }
       caption={
         <>
-          <strong>Real weights running locally:</strong> All six split ONNX models (<code>cnn_stem/step/head.onnx</code> and <code>vit_stem/step/head.onnx</code>) execute directly inside your browser via WebAssembly. Paint straight onto any of the three canvases, including over the brightest blue or red heatmap patches!
+          <strong>Client-side inference:</strong> All six split ONNX models (<code>cnn_stem/step/head.onnx</code> and <code>vit_stem/step/head.onnx</code>) run in the browser via WebAssembly. Painting on any of the three canvases modifies the input image and reruns both models.
           {status === 'ready' && cnnRes && vitRes && (
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, marginLeft: 8, color: PALETTE.inkMuted }}>
               (CNN {cnnRes.stepMs.toFixed(0)} ms · ViT {vitRes.stepMs.toFixed(0)} ms)
@@ -536,7 +536,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       {data && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
           <div style={{ display: 'flex', gap: 5, alignItems: 'center', overflowX: 'auto' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>Photo:</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>Image:</span>
             {data.microscopeMeta.slice(0, 6).map((m, i) => (
               <button
                 key={m.id}
@@ -558,8 +558,8 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
               : status === 'unavailable'
                 ? 'ONNX WebAssembly unavailable'
                 : isRunning
-                  ? 'Running live forward pass...'
-                  : 'ONNX ready · queued sync'}
+                  ? 'Running forward pass...'
+                  : 'ONNX ready'}
           </span>
         </div>
       )}
@@ -568,12 +568,12 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 18px', padding: '10px 0 12px', borderTop: `1px solid ${PALETTE.border}`, borderBottom: `1px solid ${PALETTE.border}`, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
-            <Zap size={10} style={{ verticalAlign: -1 }} /> x₀ Wire:
+            <Zap size={10} style={{ verticalAlign: -1 }} /> x₀ Recall:
           </span>
           {[
-            { k: 0, label: 'Connected' },
-            { k: 1, label: 'Cut t > 1' },
-            { k: 4, label: 'Cut t > 4' },
+            { k: 0, label: 'Active' },
+            { k: 1, label: 'Zero t > 1' },
+            { k: 4, label: 'Zero t > 4' },
           ].map((o) => (
             <button
               key={o.k}
@@ -590,7 +590,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
           ))}
         </div>
         <label className="slider-wrap">
-          <span>Edit Scale γ = <strong>{gammaScale.toFixed(1)}×</strong></span>
+          <span>Residual Scale γ = <strong>{gammaScale.toFixed(1)}×</strong></span>
           <input type="range" min={0} max={2.0} step={0.1} value={gammaScale} onChange={(e) => { markExplored('sec-surgery'); setGammaScale(Number(e.target.value)); }} style={{ width: 92 }} />
         </label>
         <label className="slider-wrap">
@@ -603,7 +603,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       <div className="grid-3" style={{ alignItems: 'start' }}>
         <div>
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-            1. Editable Input {isCustom ? '(Your photo)' : `(${meta?.trueClass ?? ''})`}
+            1. Input Image {isCustom ? '(uploaded)' : `(${meta?.trueClass ?? ''})`}
           </div>
           <canvas
             ref={baseCanvasRef}
@@ -611,7 +611,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
             style={{ width: '100%', maxWidth: 260, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
           />
           <div style={{ fontSize: 11, color: PALETTE.inkMuted, marginTop: 6 }}>
-            Paint over any part of the object on this canvas or either heatmap.
+            Click or drag on this canvas or either spatial map to mask pixels.
           </div>
         </div>
 
@@ -677,15 +677,15 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
           'Loading split ONNX models into WebAssembly...'
         ) : isCustom ? (
           <>
-            On your uploaded photo, Looped CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and Looped ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Heatmaps track each model&apos;s own top guess.
+            On the uploaded image, Looped CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and Looped ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Each spatial map tracks that model&apos;s top predicted class.
           </>
         ) : cutStep > 0 ? (
           <>
-            With the <strong>x₀ anchor wire cut after pass {cutStep}</strong>, compare the green/red delta numbers against the clean photo: CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%).
+            With <strong>x₀ recall zeroed after pass {cutStep}</strong>, CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Delta tags show percentage-point shifts relative to the unmodified baseline.
           </>
         ) : (
           <>
-            Try painting right over the brightest patch of either heatmap and watch how quickly confidence shifts in the bars underneath. Small delta tags show the exact percentage-point change from the clean baseline.
+            At <strong>T = {steps}</strong> and <strong>γ = {gammaScale.toFixed(1)}×</strong>, CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Delta tags show percentage-point changes relative to the unmasked baseline.
           </>
         )}
       </LiveTakeaway>

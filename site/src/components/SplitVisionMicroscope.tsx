@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Sparkles } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
 import {
@@ -278,8 +278,8 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
   if (!data || !meta || !cnnEntry || !vitEntry) {
     return (
-      <EditorialStage label="Lab 4" title="CNN vs. ViT Side-by-Side Microscope">
-        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading activation microscope...</div>
+      <EditorialStage label="Lab 4" title="Internal Activations: Looped CNN vs. Looped ViT">
+        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading activation data...</div>
       </EditorialStage>
     );
   }
@@ -293,7 +293,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
   const missions = [
     {
       id: 'flip',
-      label: 'Jump between pass 1 & pass 8',
+      label: 'Compare pass 1 and pass 8',
       onClick: () => {
         setPlaying(false);
         setLens('logit');
@@ -303,7 +303,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'rollout',
-      label: 'See multi-hop ViT rollout',
+      label: 'Multi-hop ViT rollout',
       onClick: () => {
         setPlaying(false);
         setLens('rays');
@@ -314,7 +314,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'heads',
-      label: 'Watch heads switch roles',
+      label: 'Inspect attention head distances',
       onClick: () => {
         setPlaying(false);
         setLens('features');
@@ -336,26 +336,26 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     <EditorialStage
       id="fig-microscope"
       label="Lab 4"
-      title="CNN vs. ViT Microscope: Watch Both Models Think Step by Step"
+      title="Internal Activations: Looped CNN vs. Looped ViT"
       controls={
         <div className="seg-group" role="tablist">
           <button type="button" className={`seg-btn ${lens === 'rays' ? 'active' : ''}`} onClick={() => setLens('rays')}>
-            Where They Look
+            Spatial Focus
           </button>
           <button type="button" className={`seg-btn ${lens === 'logit' ? 'active' : ''}`} onClick={() => setLens('logit')}>
-            Patch Votes
+            Patch Logits
           </button>
           <button type="button" className={`seg-btn vit ${lens === 'features' ? 'active' : ''}`} onClick={() => setLens('features')}>
-            Channels &amp; Head Roles
+            Channels &amp; Attention Heads
           </button>
         </div>
       }
       caption={
         <>
-          <strong>Mouse or touch:</strong> Slide across either photo to cast curved ViT attention rays and inspect the CNN neighborhood box at the same patch. Click the orange <strong>Edit Δ</strong> sparkline to jump to any step <code>t</code>.
+          Pointer position sets the queried 8×8 patch for both models, showing the CNN local neighborhood box on the left and the top ViT attention links on the right. Clicking the <strong>Update Δ</strong> sparkline selects pass <code>t</code>.
           <br />
-          <MathDrawerTrigger label="Peek at Logit Lens & Rollout math" title="Mechanistic Lenses">
-            <p>Because both heads apply LayerNorm and a linear map after global average pooling, applying that head at every spatial patch produces exact per-patch class votes.</p>
+          <MathDrawerTrigger label="Show Logit Lens & Rollout equations" title="Mechanistic Lenses">
+            <p>Because both classifiers apply LayerNorm and a linear projection after global average pooling, evaluating that head at each spatial position gives the per-patch class logits.</p>
             <p>Multi-hop Attention Rollout tracks cumulative token mixing across loops:</p>
             <Tex display tex="\tilde{A}_t = \prod_{k=1}^{t} \big(0.5\, A_k + 0.5\, I\big)" />
           </MathDrawerTrigger>
@@ -393,7 +393,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               setStep(step === 1 ? 8 : 1);
             }}
           >
-            <Sparkles size={11} /> Jump to {step === 1 ? 'pass 8 (corrected)' : 'pass 1 (wrong guess)'}
+            Toggle pass 1 / pass 8
           </button>
         )}
       </div>
@@ -428,7 +428,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             ))}
           </div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.6, color: PALETTE.inkSecondary, fontVariantNumeric: 'tabular-nums' }}>
-            t = <strong>{step}</strong>/16{step > 8 ? ' (extra)' : ''}
+            t = <strong>{step}</strong>/16{step > 8 ? ' (extrapolated)' : ''}
           </span>
         </div>
 
@@ -475,7 +475,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.inkMuted, whiteSpace: 'nowrap' }}>
-                  Edit Δ (click):
+                  Update Δ (t):
                 </span>
                 <svg
                   viewBox="0 0 160 28"
@@ -527,8 +527,8 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               />
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, marginTop: 9 }}>
                 {lens === 'logit'
-                  ? `Green = per-patch vote for "${meta.trueClass}" before pooling`
-                  : `Patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'red = gained at t=8, blue = lost' : `snapshot t = ${attnKey}`}`}
+                  ? `Green = pre-pooling logit for "${meta.trueClass}"`
+                  : `Patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'red = higher at t=8, blue = lower' : `pass t = ${attnKey}`}`}
               </div>
             </div>
           </div>
@@ -564,15 +564,15 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               </div>
               <div style={{ flex: '1 1 240px' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
-                  Spotlighting {spotlightCh.arch === 'cnn' ? 'Looped CNN' : 'Looped ViT'} Channel #{
+                  Channel Detail: {spotlightCh.arch === 'cnn' ? 'Looped CNN' : 'Looped ViT'} #{
                     (spotlightCh.arch === 'cnn' ? cnnEntry.channelIds : vitEntry.channelIds)[spotlightCh.idx]
                   } at t = {chKey}
                 </div>
                 <p style={{ margin: '6px 0 8px', fontSize: 13, color: PALETTE.inkSecondary }}>
-                  Because every channel is normalized globally across all steps, dim colors mean the channel is quiet at this pass and bright colors mean it lights up strongly on the object.
+                  Each channel is normalized globally across all 16 passes, so dim regions indicate low activation at this pass and saturated regions indicate high activation.
                 </p>
                 <button type="button" className="chip-btn" onClick={() => setSpotlightCh(null)}>
-                  Close spotlight
+                  Close
                 </button>
               </div>
             </div>
@@ -582,7 +582,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
           <div className="grid-2" style={{ marginBottom: 22 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: PALETTE.cnn, marginBottom: 7 }}>
-                CNN Top 8 Channels (click to spotlight · t = {chKey})
+                CNN Top 8 Channels (click to enlarge · t = {chKey})
               </div>
               <div className="channel-grid">
                 {(cnnEntry.channelsByStep[chKey] ?? []).map((m, i) => (
@@ -608,7 +608,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             </div>
             <div className="panel-rule-left">
               <div style={{ fontSize: 12, fontWeight: 600, color: PALETTE.vit, marginBottom: 7 }}>
-                ViT Top 8 Channels (click to spotlight · t = {chKey})
+                ViT Top 8 Channels (click to enlarge · t = {chKey})
               </div>
               <div className="channel-grid">
                 {(vitEntry.channelsByStep[chKey] ?? []).map((m, i) => (
@@ -639,7 +639,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             <div className="grid-aside" style={{ alignItems: 'start' }}>
               <div>
                 <div style={{ fontSize: 12.2, fontWeight: 600, color: PALETTE.vit, marginBottom: 8 }}>
-                  ViT 6 Shared Attention Heads from Peak Object Patch (t = {headKey})
+                  ViT 6 Shared Attention Heads from Peak Patch (t = {headKey})
                 </div>
                 <div className="heads-grid">
                   {(vitEntry.headMapsByStep?.[headKey] ?? []).map((hm, hi) => (
@@ -717,7 +717,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
                   <div style={{ fontSize: 12, color: PALETTE.inkMuted }}>Head distance statistics unavailable.</div>
                 )}
 
-                {/* All 6 heads clickable! */}
+                {/* Head selector chips */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
                   {Array.from({ length: headStats?.length || 6 }, (_, idx) => (
                     <button
@@ -745,17 +745,17 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
       <LiveTakeaway tone={lens === 'features' ? 'terracotta' : 'blue'}>
         {lens === 'features' ? (
           <>
-            Even though the ViT reuses one single Q/K/V matrix on every pass, its 6 heads do <strong>not</strong> stay locked to one distance. Click any head pill (H1 to H6) above to watch it shift between tighter local focus and broad global routing as the representation changes.
+            Although the ViT reuses the same Q/K/V projections on every pass, the mean attention distance of each head varies with <code>t</code> as the token representations change. Selecting any head (H1 to H6) isolates its distance curve across passes 1 to 16.
           </>
         ) : lens === 'logit' ? (
           <>
-            At pass <strong>t = {step}</strong>, the CNN gives <strong>{meta.trueClass}</strong>{' '}
-            <strong>{(cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100 >= 1 ? `${((cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100).toFixed(0)}%` : 'low confidence'}</strong>{' '}
-            while the ViT leans on <strong>{vMeta.predClass}</strong> ({(vMeta.top3[0].prob * 100).toFixed(0)}%). Bright green patches are already voting for the right object before the final average pool.
+            At pass <strong>t = {step}</strong>, the CNN assigns <strong>{meta.trueClass}</strong>{' '}
+            <strong>{(cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100 >= 1 ? `${((cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100).toFixed(0)}%` : '<1%'}</strong>{' '}
+            probability, while the ViT top class is <strong>{vMeta.predClass}</strong> ({(vMeta.top3[0].prob * 100).toFixed(0)}%). Green patches indicate positive pre-pooling logits for the target class.
           </>
         ) : (
           <>
-            Hovering patch <strong>({probe[0] + 1}, {probe[1] + 1})</strong>: the CNN gathers cues inside its blue local box (growing outward with <code>t</code>), while the ViT pulls straight across the photo along curved white arcs.
+            At patch <strong>({probe[0] + 1}, {probe[1] + 1})</strong>, the CNN aggregates features within its local receptive box (expanding with <code>t</code>), whereas the ViT links directly to distant patches along the highest-weight attention arcs.
           </>
         )}
       </LiveTakeaway>

@@ -97,7 +97,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
     <EditorialStage
       id="fig-frontier"
       label="Lab 7"
-      title="Weight Savings Frontier & Three Hidden Training Traps"
+      title="Efficiency Frontier and Training Ablations"
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -116,15 +116,15 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
       }
       caption={
         <>
-          <strong>Notice the stem confound:</strong> Our isotropic ConvNeXt CNN keeps <strong>62.3%</strong> of its looped parameters (502K of 805K) inside its 3-layer strided stem, which is why the 1-block shallow baseline already scores 83.5%. The looped ViT puts only <strong>7.6%</strong> (37K of 485K) in its patch embedding, leaving far more headroom for looping to do real work.
+          <strong>Stem parameter share:</strong> The isotropic ConvNeXt CNN places <strong>62.3%</strong> of its parameters (502K of 805K) in its 3-layer strided stem, so the 1-block shallow baseline already reaches 83.5% accuracy. The looped ViT places <strong>7.6%</strong> (37K of 485K) in its patch embedding; the remaining 91.9% resides in the shared block.
           <br />
-          <MathDrawerTrigger label="Peek at progressive loss & FLOPs scaling" title="Progressive Supervision & FLOPs">
+          <MathDrawerTrigger label="Show progressive loss & FLOPs formula" title="Progressive Supervision & FLOPs">
             <Tex display tex="\mathcal{L}_{\text{Act1}} = 0.65\,\mathrm{CE}(g(h_T), y) + 0.35 \sum_{t=1}^{T-1} \frac{t}{\sum_{j=1}^{T-1} j}\,\mathrm{CE}(g(h_t), y)" />
             <p>
-              Applying the classifier head at every intermediate step keeps early representations readable for anytime exiting. Without it, pass-4 accuracy falls from 84.2% to 67.4%, and pass-1 accuracy drops to 24.8%.
+              Applying the classifier head at every intermediate step keeps early representations decodable for anytime exiting. Without intermediate loss terms, pass-4 accuracy falls from 84.2% to 67.4%, and pass-1 accuracy drops to 24.8%.
             </p>
             <p>
-              On the FLOPs axis, test-time compute for looped isotropic models is approximated as <code>28% stem + 72% loop × (T / 8)</code> relative to their measured 8-pass GFLOPs.
+              On the FLOPs axis, test-time compute for looped isotropic models is estimated as <code>28% stem + 72% loop × (T / 8)</code> relative to their measured 8-pass GFLOPs.
             </p>
           </MathDrawerTrigger>
         </>
@@ -151,7 +151,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
               </g>
             ))}
             <text x={pad.l + plotW / 2} y={H - 8} textAnchor="middle" fontSize={11} fill={PALETTE.inkSecondary}>
-              {axis === 'params' ? 'Stored Parameters (Millions)' : 'Inference Compute (GFLOPs at chosen test loops)'}
+              {axis === 'params' ? 'Stored Parameters (Millions)' : 'Inference Compute (GFLOPs at selected loop count)'}
             </text>
 
             {axis === 'flops' &&
@@ -268,21 +268,21 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
             </div>
           ))}
           <div style={{ fontSize: 12, color: PALETTE.inkSecondary, lineHeight: 1.54, marginTop: 10 }}>
-            Hover any dot to read exact params, compute, and accuracy. Switch X to <strong>FLOPs (G)</strong> and drag <strong>Test loops T</strong> to watch looped models slide along their compute curves.
+            Hover any point to inspect parameter count, compute, and validation accuracy. Switching X to <strong>FLOPs (G)</strong> and adjusting <strong>Test loops T</strong> traces accuracy across loop counts.
           </div>
         </div>
       </div>
 
-      {/* Bottom: Unclipped Ablations Switchboard + Contextual Diagnostic Panel */}
+      {/* Bottom: Unclipped Ablations + Contextual Diagnostic Panel */}
       <div style={{ borderTop: `1px solid ${PALETTE.borderStrong}`, paddingTop: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <div style={{ fontSize: 13.4, fontWeight: 600 }}>Trap Switchboard (Full 20% to 90% Scale)</div>
+          <div style={{ fontSize: 13.4, fontWeight: 600 }}>Training Ablations (20% to 90% Scale)</div>
           <div className="seg-group">
             <button type="button" className={`seg-btn ${ablTab === 'norm' ? 'active' : ''}`} onClick={() => { setHoveredAbl(null); setAblTab('norm'); }}>
-              1. BatchNorm Trap
+              1. Shared BatchNorm
             </button>
             <button type="button" className={`seg-btn ${ablTab === 'injection' ? 'active' : ''}`} onClick={() => { setHoveredAbl(null); setAblTab('injection'); }}>
-              2. Missing x₀ Anchor
+              2. No x₀ Injection
             </button>
             <button type="button" className={`seg-btn ${ablTab === 'supervision' ? 'active' : ''}`} onClick={() => { setHoveredAbl(null); setAblTab('supervision'); }}>
               3. Final-Step Loss Only
@@ -354,12 +354,12 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
             </div>
           </div>
 
-          {/* Right: Contextual Diagnostic Panel Matching the Selected Tab! */}
+          {/* Right: Contextual Diagnostic Panel Matching the Selected Tab */}
           <div className="panel-rule-left">
             {ablTab === 'norm' && (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>Shared BatchNorm Collision at t = {bnStep}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>Shared BatchNorm Statistics at t = {bnStep}</span>
                   <input type="range" min={1} max={Math.max(1, bnStds.length)} value={bnStep} onChange={(e) => { markExplored('sec-traps'); setBnStep(Number(e.target.value)); }} style={{ width: 110, accentColor: PALETTE.vit }} />
                 </div>
                 <svg viewBox="0 0 360 155" style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.paperTop, border: `1px solid ${PALETTE.border}`, borderRadius: 6 }}>
@@ -371,14 +371,14 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                   <text x={348} y={16} textAnchor="end" fontSize={9.5} fill={PALETTE.cnn} fontFamily="var(--font-mono)">Pass {bnStep} (σ={(bnStds[bnStep - 1] ?? 1).toFixed(2)})</text>
                 </svg>
                 <p style={{ fontSize: 12, color: PALETTE.inkSecondary, margin: '8px 0 0' }}>
-                  One shared BatchNorm averages all 8 passes into one frozen curve. By pass 4, accuracy drops from 84.2% to 73.1% (−11.1 pts).
+                  A single shared BatchNorm averages statistics across all 8 passes into one set of running estimates. At pass 4, accuracy drops from 84.2% to 73.1% (−11.1 pts).
                 </p>
               </div>
             )}
 
             {ablTab === 'injection' && ablBase && ablNoInj && (
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 10 }}>Anchor x₀ Impact at Passes 1, 8, and 16</div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 10 }}>x₀ Injection Impact at Passes 1, 8, and 16</div>
                 {[0, 7, 15].map((i) => {
                   const b = (ablBase.dynamics.stepAccuracies[i] ?? 0) * 100;
                   const n = (ablNoInj.dynamics.stepAccuracies[i] ?? 0) * 100;
@@ -403,7 +403,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                   );
                 })}
                 <p style={{ fontSize: 12, color: PALETTE.inkSecondary, margin: '6px 0 0' }}>
-                  On 128×128 photos the penalty looks mild (−0.5 pts peak), yet on long-range mazes (next chapter) dropping x₀ breaks path tracing completely.
+                  On 128×128 Imagenette images the accuracy difference is small (−0.5 pts at peak). On 2D mazes in Section 08, removing x₀ causes path tracing to fail.
                 </p>
               </div>
             )}
@@ -411,7 +411,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
             {ablTab === 'supervision' && ablBase && ablFinal && (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>Anytime Early-Exit Test (exit at t = {exitStep})</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>Early-Exit Accuracy (exit at t = {exitStep})</span>
                   <input type="range" min={1} max={8} value={exitStep} onChange={(e) => { markExplored('sec-traps'); setExitStep(Number(e.target.value)); }} style={{ width: 110 }} />
                 </div>
                 {(() => {
@@ -421,7 +421,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px', background: PALETTE.paperTop, border: `1px solid ${PALETTE.border}`, borderRadius: 6 }}>
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                          <strong style={{ color: PALETTE.cnn }}>Progressive Loss (graded every pass)</strong>
+                          <strong style={{ color: PALETTE.cnn }}>Progressive Loss (all passes)</strong>
                           <strong className="tabular" style={{ fontFamily: 'var(--font-mono)' }}>{pProg.toFixed(1)}%</strong>
                         </div>
                         <div className="prob-track" style={{ height: 10 }}><div className="prob-fill" style={{ width: `${pProg}%`, background: PALETTE.cnn }} /></div>
@@ -447,11 +447,11 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
 
       <LiveTakeaway tone={ablTab === 'norm' ? 'danger' : ablTab === 'supervision' ? 'ochre' : 'blue'}>
         {ablTab === 'norm' ? (
-          <>Drag the BatchNorm slider from <strong>t = 1 to 12</strong>: the blue actual curve keeps sliding and stretching away from the dashed red frozen curve, explaining why LayerNorm is essential in looped blocks.</>
+          <>At pass <strong>t = {bnStep}</strong>, the activation spread (σ = <strong>{(bnStds[bnStep - 1] ?? 1).toFixed(2)}</strong>) differs from the shared running estimate (σ = <strong>{meanOfStds.toFixed(2)}</strong>). Per-sample normalization such as LayerNorm avoids this cross-step mismatch.</>
         ) : ablTab === 'supervision' ? (
-          <>Slide <strong>exit pass t</strong> down to <strong>1</strong>: without progressive supervision, pass 1 drops all the way to <strong>24.8%</strong> (barely above random guessing on 10 classes). With progressive supervision, it is already <strong>76.7%</strong>!</>
+          <>Without progressive supervision, pass-1 accuracy is <strong>24.8%</strong> on 10 classes vs. <strong>76.7%</strong> with intermediate loss terms. At exit pass <strong>t = {exitStep}</strong>, progressive supervision scores <strong>{((ablBase?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong> vs. <strong>{((ablFinal?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong>.</>
         ) : (
-          <>Removing <code>x₀</code> barely changes natural photo scores at pass 8, because an 8-pass photo never has to remember long corridors across dozens of hops. Chapter 08 shows where <code>x₀</code> becomes non-negotiable.</>
+          <>Removing <code>x₀</code> reduces peak Imagenette accuracy by 0.5 pts over 8 passes, because 128×128 classification does not require preserving fine spatial layout across dozens of iterations. Section 08 tests the same ablation on 2D mazes, where repeated boundary access is required.</>
         )}
       </LiveTakeaway>
     </EditorialStage>

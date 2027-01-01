@@ -110,7 +110,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
   const missions = [
     {
       id: 'far',
-      label: 'Far corners (hardest test)',
+      label: 'Opposite corners',
       onClick: () => {
         setPlaying(false);
         setShowErf(false);
@@ -134,7 +134,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
     },
     {
       id: 'erf',
-      label: 'Theory box vs. real GPU gradients',
+      label: 'Theoretical grid vs. gradient ERF',
       onClick: () => {
         setPlaying(false);
         setShowErf(true);
@@ -318,10 +318,10 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
             {showErf && fam.key === 'pyr_resnet'
               ? 'theoretical grid only'
               : showErf
-                ? 'real |∂h/∂x| blob'
+                ? 'measured |∂h/∂x|'
                 : connected
                   ? `connected at t = ${tStar} ✓`
-                  : `waiting (needs t = ${tStar > 8 ? '>8' : tStar})`}
+                  : `unreached (needs t = ${tStar > 8 ? '>8' : tStar})`}
           </span>
         </div>
         <canvas
@@ -365,7 +365,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
     <EditorialStage
       id="fig-rf-race"
       label="Lab 2"
-      title="Receptive Field Race: Drag Pins A & B Across the Photo"
+      title="Receptive Field Growth Across Passes"
       controls={
         <div className="ctrl-row">
           <button
@@ -376,7 +376,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
               setPlaying((p) => !p);
             }}
           >
-            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause wave' : 'Play wave'}
+            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause' : 'Play'}
           </button>
           {hasRealErf && (
             <button
@@ -387,7 +387,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
                 setShowErf((v) => !v);
               }}
             >
-              {showErf ? 'Showing Real GPU Gradients' : 'Show Real GPU Gradients'}
+              {showErf ? 'Gradient ERF: On' : 'Show Gradient ERF'}
             </button>
           )}
           <button
@@ -401,15 +401,15 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
       }
       caption={
         <>
-          Drag amber pin <strong>A</strong> and dark/green pin <strong>B</strong> anywhere on either photo to measure how many passes it takes for information to travel between them.
+          Amber pin <strong>A</strong> and dark/green pin <strong>B</strong> are draggable on either grid. The shaded region shows the cells reachable from A at pass <code>t</code>.
           <br />
-          <MathDrawerTrigger label="Peek at receptive field math" title="Receptive Field Growth Formulas">
+          <MathDrawerTrigger label="Show receptive field equations" title="Receptive Field Growth Formulas">
             <p>
               For an isotropic CNN repeating a depthwise kernel of size <Tex tex="k" /> on a fixed grid, the Chebyshev radius grows linearly with pass count <Tex tex="t" />:
             </p>
             <Tex display tex="r_{\text{iso}}(t) = t \cdot \frac{k - 1}{2}" />
             <p>
-              With <Tex tex="k = 5" />, each pass adds 2 grid cells on every side (<Tex tex="5 \times 5 \to 9 \times 9 \to 13 \times 13 \dots" />). A Vision Transformer lets every patch attend to every other patch immediately on pass 1 (<Tex tex="t^* = 1" />).
+              With <Tex tex="k = 5" />, each pass adds 2 grid cells on every side (<Tex tex="5 \times 5 \to 9 \times 9 \to 13 \times 13 \dots" />). A Vision Transformer lets every patch attend to every other patch on pass 1 (<Tex tex="t^* = 1" />).
             </p>
           </MathDrawerTrigger>
         </>
@@ -467,11 +467,11 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
       <LiveTakeaway tone={showErf ? 'viridian' : cnnConnected ? 'blue' : 'terracotta'}>
         {showErf ? (
           <>
-            You are viewing real PyTorch gradient sensitivity <strong>|∂hₜ[8,8]/∂x|</strong> measured from the center pixel. Even when the theoretical square covers the whole image, the trained network concentrates most of its gradient energy right around the object.
+            Measured PyTorch gradient magnitude <strong>|∂hₜ[8,8]/∂x|</strong> with respect to center cell [8, 8]. Although the theoretical receptive field expands across the grid, gradient sensitivity remains concentrated on the object and central neighborhood.
           </>
         ) : (
           <>
-            Pins <strong>A</strong> and <strong>B</strong> are <strong>{chebDist} grid cells apart</strong> (horizontal or vertical max distance). The Looped ViT connects them on <strong>pass 1</strong> via global self-attention. The Looped CNN expands 2 cells per pass, so it needs <strong>pass {cnnTStar > 8 ? '>8' : cnnTStar}</strong> ({cnnConnected ? 'already connected!' : `step up to t=${cnnTStar} to link them`}).
+            Pins <strong>A</strong> and <strong>B</strong> are <strong>{chebDist} grid cells apart</strong> (Chebyshev distance). Looped ViT connects them on <strong>pass 1</strong> through global self-attention. Looped CNN expands by 2 cells per pass and reaches pin B at <strong>pass {cnnTStar > 8 ? '>8' : cnnTStar}</strong> ({cnnConnected ? 'connected' : `unreached at t = ${step}`}).
           </>
         )}
       </LiveTakeaway>

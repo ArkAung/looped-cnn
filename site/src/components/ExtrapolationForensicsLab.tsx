@@ -99,8 +99,8 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
   if (!internals || !cnn || !vit) {
     return (
-      <EditorialStage label="Lab 6" title="Extrapolation Forensics & the Fixed-Point Illusion">
-        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading full validation sweep...</div>
+      <EditorialStage label="Lab 6" title="Extrapolating Past Training Depth (t = 1..24)">
+        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading validation sweep...</div>
       </EditorialStage>
     );
   }
@@ -111,7 +111,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
   const vitEndAcc = vit.accuracy[vit.accuracy.length - 1];
   const stabEndAcc = stab ? stab.accuracy[stab.accuracy.length - 1] : null;
 
-  // Tug-of-war meter readout
+  // State norm vs. input share readout
   const tugSweep = transModel === 'stabilized' && stab ? stab : transModel === 'vit_looped' ? vit : cnn;
   const tugNormArr = tugSweep.stateNorm ?? [];
   const tugMaxNorm = Math.max(...tugNormArr, 100);
@@ -123,7 +123,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
     <EditorialStage
       id="fig-extrapolation"
       label="Lab 6"
-      title="Looping Too Far: Sketch Your Guess First, Then Reveal What Happens"
+      title="Extrapolating Past Training Depth (t = 1..24)"
       controls={
         <div className="ctrl-row">
           {!revealed ? (
@@ -135,7 +135,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 setRevealed(true);
               }}
             >
-              <Eye size={11} /> Reveal Real t = 9..{maxT} Data
+              <Eye size={11} /> Reveal Measured t = 9..{maxT} Data
             </button>
           ) : (
             <button
@@ -146,7 +146,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 setSketchPts([]);
               }}
             >
-              <PenLine size={11} /> Sketch Again
+              <PenLine size={11} /> Reset Sketch
             </button>
           )}
           {stab && revealed && (
@@ -155,38 +155,38 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               className={`chip-btn ${showStabilized ? 'recall-active' : ''}`}
               onClick={() => setShowStabilized((v) => !v)}
             >
-              {showStabilized ? 'Showing Stabilized Fix' : 'Overlay Stabilized Fix'}
+              {showStabilized ? 'Stabilized Model: On' : 'Show Stabilized Model'}
             </button>
           )}
         </div>
       }
       caption={
         <>
-          <strong>Why accuracy crashes:</strong> Without normalizing <code>h</code> before recall concatenation, <code>‖hₜ‖₂</code> grows linearly every pass while <code>‖Δhₜ‖₂</code> stays flat. The ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> still drops like <code>1/t</code>, mimicking convergence even as fresh <code>x₀</code> recall gets drowned out.
+          <strong>Why accuracy degrades:</strong> Without normalizing <code>h</code> before recall concatenation, <code>‖hₜ‖₂</code> grows linearly with each pass while <code>‖Δhₜ‖₂</code> stays roughly constant. The ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> falls as <code>1/t</code> even though updates remain nonzero, and the fixed-norm <code>x₀</code> recall branch is progressively diluted.
           <br />
-          <MathDrawerTrigger label="Peek at the 1/t illusion proof" title="The Fixed-Point Illusion Proof">
-            <p>Suppose every loop step adds a nearly constant nonzero residual vector of length <Tex tex="c" />:</p>
+          <MathDrawerTrigger label="Show 1/t norm-growth derivation" title="1/t Relative Residual Derivation">
+            <p>Suppose each loop step adds a roughly constant nonzero residual vector of norm <Tex tex="c" />:</p>
             <Tex display tex="\|h_t - h_{t-1}\|_2 \approx c, \qquad \|h_t\|_2 \approx t \cdot c" />
-            <p>Then the relative residual falls to zero even though the state never stops moving:</p>
+            <p>Then the relative residual approaches zero even though the per-step update remains nonzero:</p>
             <Tex display tex="\frac{\|h_t - h_{t-1}\|_2}{\|h_t\|_2} \approx \frac{1}{t} \to 0" />
             <p>
-              At the same time, the effective weight on fixed-norm stem recall <Tex tex="x_0" /> inside unnormalized <Tex tex="[h_{t-1};\, x_0]" /> shrinks as <Tex tex="1/t" />. Normalizing both branches (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) and adding detached random warm-up targets both causes directly.
+              At the same time, the effective weight on the fixed-norm stem input <Tex tex="x_0" /> inside unnormalized <Tex tex="[h_{t-1};\, x_0]" /> shrinks as <Tex tex="1/t" />. Normalizing both branches (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) and adding detached random warm-up addresses both effects.
             </p>
           </MathDrawerTrigger>
         </>
       }
     >
-      {/* Top Sketch vs Reveal + Discrete Calipers */}
+      {/* Top Sketch vs Reveal + Prediction Flips */}
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
         <div style={{ fontSize: 12.2, color: PALETTE.inkSecondary }}>
           {revealed
-            ? `Real validation accuracy across all ${cnn.numVal.toLocaleString()} Imagenette images.`
-            : `Both models trained only up to pass ${trainT}. Draw your guess across the amber zone (pass 9 to ${maxT}), then click Reveal!`}
+            ? `Validation accuracy across all ${cnn.numVal.toLocaleString()} Imagenette images.`
+            : `Both models were trained up to pass ${trainT}. Sketch an extrapolation curve across passes 9 to ${maxT}, then reveal the measured data.`}
         </div>
         <div style={{ display: 'flex', gap: 14, fontSize: 11.4, fontWeight: 600 }}>
           <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Looped CNN</span>
           <span><span className="legend-dot" style={{ background: PALETTE.vit }} />Looped ViT</span>
-          {stab && showStabilized && revealed && <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stabilized Fix</span>}
+          {stab && showStabilized && revealed && <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stabilized Model</span>}
         </div>
       </div>
 
@@ -202,19 +202,19 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          <strong>Sketch vs. reality at t = {maxT}:</strong> Your drawn guess ended near{' '}
-          <strong>{(sketchEnd * 100).toFixed(0)}%</strong>. Real Looped CNN fell to{' '}
+          <strong>Sketch vs. measurement at t = {maxT}:</strong> Sketched curve ended at{' '}
+          <strong>{(sketchEnd * 100).toFixed(0)}%</strong>. Measured Looped CNN dropped to{' '}
           <strong style={{ color: PALETTE.cnn }}>{(cnnEndAcc * 100).toFixed(1)}%</strong> (
-          {((cnnEndAcc - cnn.accuracy[7]) * 100).toFixed(1)} pts), Looped ViT fell to{' '}
+          {((cnnEndAcc - cnn.accuracy[7]) * 100).toFixed(1)} pts), Looped ViT dropped to{' '}
           <strong style={{ color: PALETTE.vit }}>{(vitEndAcc * 100).toFixed(1)}%</strong> (
           {((vitEndAcc - vit.accuracy[7]) * 100).toFixed(1)} pts)
           {stabEndAcc !== null && (
             <>
-              , and Stabilized Fix held at{' '}
+              , and Stabilized Model scored{' '}
               <strong style={{ color: PALETTE.recall }}>{(stabEndAcc * 100).toFixed(1)}%</strong> (
-              {((stabEndAcc - stab!.accuracy[7]) * 100).toFixed(1)} pts).
+              {((stabEndAcc - stab!.accuracy[7]) * 100).toFixed(1)} pts)
             </>
-          )}
+          )}.
         </div>
       )}
 
@@ -244,7 +244,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               Trained to {trainT}
             </text>
             <text x={sx(trainT) + 8} y={pad.t - 9} textAnchor="start" fontSize={10} fill={PALETTE.ochre} fontFamily="var(--font-mono)">
-              {revealed ? `Unseen depth (t > ${trainT})` : 'Draw your guess here'}
+              {revealed ? `Unseen depth (t > ${trainT})` : 'Sketch area'}
             </text>
 
             {[0.55, 0.65, 0.75, 0.85].map((yv) => (
@@ -290,25 +290,25 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
             {!revealed && sketchPts.length <= 1 && (
               <text x={(sx(trainT) + W - pad.r) / 2} y={pad.t + plotH / 2} textAnchor="middle" fontSize={12.5} fontWeight={500} fill={PALETTE.ochre} opacity={0.85}>
-                Click &amp; drag across this zone to sketch your prediction
+                Drag across this region to sketch a prediction
               </text>
             )}
           </svg>
         </div>
 
-        {/* Right: Memory Tug-of-War Meter + Discrete Caliper Mind-Change */}
+        {/* Right: State Norm vs. Input Share + Prediction Flips */}
         <div className="panel-rule-left">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <span style={{ fontSize: 12.2, fontWeight: 600 }}>Memory Tug-of-War</span>
+            <span style={{ fontSize: 12.2, fontWeight: 600 }}>State Norm vs. Input Share</span>
             <div className="seg-group">
               <button type="button" className={`seg-btn ${transModel === 'iso_cnn_looped_1x8' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('iso_cnn_looped_1x8')}>CNN</button>
               <button type="button" className={`seg-btn vit ${transModel === 'vit_looped' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('vit_looped')}>ViT</button>
-              {stab && <button type="button" className={`seg-btn viridian ${transModel === 'stabilized' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('stabilized')}>Fix</button>}
+              {stab && <button type="button" className={`seg-btn viridian ${transModel === 'stabilized' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('stabilized')}>Stab.</button>}
             </div>
           </div>
 
           <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
-            <span>Inspect pass <strong>t = {tugStep}</strong></span>
+            <span>Pass <strong>t = {tugStep}</strong></span>
             <input type="range" min={1} max={maxT} value={tugStep} onChange={(e) => { markExplored('sec-extrapolation'); setTugStep(Number(e.target.value)); }} style={{ width: 125 }} />
           </label>
 
@@ -324,7 +324,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
           <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: `1px solid ${PALETTE.border}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
-              <span style={{ color: PALETTE.inkSecondary }}>Effective x₀ anchor share</span>
+              <span style={{ color: PALETTE.inkSecondary }}>Effective x₀ input share</span>
               <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: tugCurShare < 0.2 ? PALETTE.danger : PALETTE.recall }}>
                 {(tugCurShare * 100).toFixed(1)}%
               </strong>
@@ -334,7 +334,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             </div>
           </div>
 
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Mind-Change Calipers</div>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Prediction Flips Between Passes</div>
           <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 5 }}>
             <span>From t = <strong>{sA}</strong></span>
             <input
@@ -383,32 +383,32 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 ))}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 10px', fontSize: 11.4 }}>
-                <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Fixed: <strong>+{trans.wrongToRight}</strong></span>
-                <span><span className="legend-dot" style={{ background: PALETTE.vit }} />Broken: <strong>−{trans.rightToWrong}</strong></span>
+                <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Corrected: <strong>+{trans.wrongToRight}</strong></span>
+                <span><span className="legend-dot" style={{ background: PALETTE.vit }} />Regressed: <strong>−{trans.rightToWrong}</strong></span>
                 <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stayed ✓: <strong>{trans.stayedRight}</strong></span>
                 <span><span className="legend-dot" style={{ background: '#cbd5e1' }} />Stayed ✗: <strong>{trans.stayedWrong}</strong></span>
               </div>
             </div>
           ) : (
             <div style={{ fontSize: 11.4, color: PALETTE.inkMuted }}>
-              Reveal the curve to see exact fixed vs. broken image counts across any two steps.
+              Reveal the measured curve to inspect corrected vs. regressed counts between any two passes.
             </div>
           )}
         </div>
       </div>
 
-      {/* X-Ray Diagnostic Charts + Cross-Linked CKA */}
+      {/* Diagnostic Charts + Cross-Linked CKA */}
       <div style={{ borderTop: `1px solid ${PALETTE.borderStrong}`, paddingTop: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <div style={{ fontSize: 13.2, fontWeight: 600 }}>
-            Forensic X-Ray: Why Relative Plots Fool You
+            Relative Residual vs. Raw State Norm
           </div>
           <div className="seg-group">
             <button type="button" className={`seg-btn ${xray === 'illusion' ? 'active' : ''}`} onClick={() => setXray('illusion')}>
               Relative Ratio (‖Δh‖/‖h‖)
             </button>
             <button type="button" className={`seg-btn vit ${xray === 'reality' ? 'active' : ''}`} onClick={() => setXray('reality')}>
-              Raw Growth &amp; x₀ Share
+              State Norm &amp; x₀ Share
             </button>
           </div>
         </div>
@@ -460,7 +460,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                   />
                 ))}
                 <text x={294} y={196} textAnchor="middle" fontSize={10.2} fill={PALETTE.inkSecondary}>
-                  Ratio ‖Δhₜ‖₂ / ‖hₜ‖₂ drops toward 0 like 1/t even while accuracy falls
+                  Ratio ‖Δhₜ‖₂ / ‖hₜ‖₂ decreases as 1/t even as validation accuracy falls
                 </text>
               </svg>
             ) : (
@@ -468,7 +468,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 {/* Raw State Growth: CNN, ViT, Stabilized */}
                 <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <text x={160} y={13} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={PALETTE.ink}>
-                    State Norm ‖hₜ‖₂ Growth (all models)
+                    State Norm ‖hₜ‖₂ Across Passes
                   </text>
                   {cnnNorms && (() => {
                     const allMax = Math.max(
@@ -512,14 +512,14 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                     );
                   })()}
                   <text x={175} y={196} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkSecondary}>
-                    Red: ViT · Blue: CNN · Green: Fix · Gold: flat CNN Δ
+                    Red: ViT · Blue: CNN · Green: Stabilized · Gold: CNN ‖Δhₜ‖₂
                   </text>
                 </svg>
 
                 {/* Effective x0 Recall Share: CNN, ViT, Stabilized */}
                 <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <text x={160} y={13} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={PALETTE.ink}>
-                    Effective x₀ Anchor Share (%)
+                    Effective x₀ Input Share (%)
                   </text>
                   {[0, 0.25, 0.5, 0.75].map((u) => {
                     const y = 26 + (1 - u / 0.75) * 132;
@@ -550,7 +550,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                     <line key={k} x1={44 + (hi / Math.max(maxT - 1, 1)) * 262} y1={26} x2={44 + (hi / Math.max(maxT - 1, 1)) * 262} y2={158} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1.1} />
                   ))}
                   <text x={175} y={196} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkSecondary}>
-                    Pre-norm recall locks x₀ near 46.3% across all 24 passes
+                    Pre-norm recall holds x₀ share near 46.3% across all 24 passes
                   </text>
                 </svg>
               </div>
@@ -581,7 +581,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
               {hoverCka
                 ? `CKA(t=${hoverCka[0] + 1}, t=${hoverCka[1] + 1}) = ${cka[hoverCka[0]]?.[hoverCka[1]]?.toFixed(3)}`
-                : 'Hover any cell to project tᵢ and tⱼ onto the X-ray plots'}
+                : 'Hover a cell to mark tᵢ and tⱼ on the norm plots'}
             </div>
           </div>
         </div>
@@ -590,11 +590,11 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
       <LiveTakeaway tone={transModel === 'stabilized' ? 'viridian' : 'ochre'}>
         {transModel === 'stabilized' ? (
           <>
-            With <strong>pre-normalized recall + detached warm-up</strong>, the effective <code>x₀</code> share stays pinned near <strong>46.3%</strong> all the way to pass 24, shrinking the extrapolation drop from <strong>−12.1 pts</strong> to just <strong>−1.8 pts</strong>.
+            With <strong>pre-normalized recall and detached warm-up</strong>, the effective <code>x₀</code> share stays near <strong>46.3%</strong> through pass 24, reducing the extrapolation drop from <strong>−12.1 pts</strong> to <strong>−1.8 pts</strong>.
           </>
         ) : (
           <>
-            Drag the <strong>Inspect pass</strong> slider from 1 to 24 above: the growing state vector <code>hₜ</code> pushes the fixed-size photo anchor <code>x₀</code> down to <strong>{(tugCurShare * 100).toFixed(1)}%</strong>. Flip the toggle to <strong>Fix</strong> to see pre-normalization hold it steady.
+            At pass <strong>t = {tugStep}</strong>, state norm <code>‖hₜ‖₂</code> reaches <strong>{tugCurNorm.toFixed(0)}</strong> and the effective <code>x₀</code> input share falls to <strong>{(tugCurShare * 100).toFixed(1)}%</strong>. Switching to <strong>Stab.</strong> shows the pre-normalized model holding the input share constant.
           </>
         )}
       </LiveTakeaway>
