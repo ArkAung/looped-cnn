@@ -2,7 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Sparkles } from 'lucide-react';
 import { Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
-import { EditorialStage, MathDrawerTrigger } from './EditorialChrome';
+import {
+  EditorialStage,
+  GuidedMissions,
+  LiveTakeaway,
+  MathDrawerTrigger,
+  ProbMeters,
+} from './EditorialChrome';
 import { PALETTE, RampTone, seqRgb } from '../styles/palette';
 import { Tex } from './Math';
 
@@ -10,7 +16,9 @@ interface Props {
   data: Act1InternalsData | null;
 }
 
-type Lens = 'logit' | 'rays' | 'channels' | 'heads';
+type Lens = 'rays' | 'logit' | 'features';
+
+const HEAD_COLORS = [PALETTE.vit, '#64748b', PALETTE.cnn, '#a855f7', PALETTE.ochre, PALETTE.recall];
 
 function nearestKey(target: number, keys: number[]): number {
   let best = keys[0];
@@ -32,7 +40,7 @@ const RegisteredOverlay: React.FC<{
   opacity?: number;
   ghostBg?: boolean;
   size?: number;
-}> = ({ imgObj, map, tone, opacity = 0.62, ghostBg = false, size = 128 }) => {
+}> = ({ imgObj, map, tone, opacity = 0.65, ghostBg = false, size = 128 }) => {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const c = ref.current;
@@ -60,16 +68,24 @@ const RegisteredOverlay: React.FC<{
       }
     }
   }, [imgObj, map, tone, opacity, ghostBg, size]);
-  return <canvas ref={ref} style={{ display: 'block', width: '100%', aspectRatio: '1/1', border: `1px solid ${PALETTE.borderStrong}` }} />;
+  return (
+    <canvas
+      ref={ref}
+      style={{ display: 'block', width: '100%', aspectRatio: '1/1', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 4 }}
+    />
+  );
 };
 
 export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
-  const { selectedSampleIdx, setSelectedSampleIdx } = useExplainer();
+  const { selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
   const [lens, setLens] = useState<Lens>('rays');
   const [step, setStep] = useState(8);
   const [playing, setPlaying] = useState(false);
   const [attnMode, setAttnMode] = useState<'single' | 'rollout' | 'diff'>('single');
   const [probe, setProbe] = useState<[number, number]>([3, 3]);
+  const [spotlightCh, setSpotlightCh] = useState<{ arch: 'cnn' | 'vit'; idx: number } | null>(null);
+  const [activeHead, setActiveHead] = useState<number | null>(null);
+  const [activeMission, setActiveMission] = useState<string | undefined>(undefined);
   const [imgObj, setImgObj] = useState<HTMLImageElement | null>(null);
 
   useEffect(() => {
@@ -104,7 +120,6 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
   const cnnCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const vitCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Extract 8x8 attention distribution for the hovered/clicked patch
   const vitAttnVec = useMemo(() => {
     const q = probe[0] * 8 + probe[1];
     const baseMat = vitEntry?.attnGrid8x8?.[attnKey];
@@ -113,51 +128,44 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     const mat8 = vitEntry?.attnGrid8x8?.['8'];
     if (attnMode === 'rollout' && rollMat) {
       const row = rollMat[q] ?? rollMat[0];
-      const maxv = Math.max(...row, 1);
+      const maxv = Math.max(...row, 1e-6);
       return row.map((v) => v / maxv);
     }
     if (attnMode === 'diff' && mat1 && mat8) {
       const d = mat8[q].map((v, i) => v - mat1[q][i]);
-      const maxAbs = Math.max(...d.map((x) => Math.abs(x)), 1);
+      const maxAbs = Math.max(...d.map((x) => Math.abs(x)), 1e-6);
       return d.map((v) => v / maxAbs);
     }
     if (!baseMat) return Array(64).fill(0);
     const row = baseMat[q] ?? baseMat[0];
-    const maxv = Math.max(...row, 1);
+    const maxv = Math.max(...row, 1e-6);
     return row.map((v) => v / maxv);
   }, [vitEntry, attnKey, attnMode, probe]);
 
-  // Draw synchronized CNN photo (Edit Delta / Spatial Logit Lens + receptive box around probe)
   useEffect(() => {
     const c = cnnCanvasRef.current;
     if (!c || !cnnEntry) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    const S = 280;
+    const S = 300;
     c.width = S;
     c.height = S;
     ctx.clearRect(0, 0, S, S);
     if (imgObj) ctx.drawImage(imgObj, 0, 0, S, S);
 
     const sIdx = Math.min(step - 1, cnnEntry.deltaMaps.length - 1);
-    const map =
-      lens === 'logit'
-        ? cnnEntry.spatialLogitTrue?.[sIdx] ?? cnnEntry.energyMaps[sIdx]
-        : cnnEntry.deltaMaps[sIdx];
+    const map = lens === 'logit' ? cnnEntry.spatialLogitTrue?.[sIdx] ?? cnnEntry.energyMaps[sIdx] : cnnEntry.deltaMaps[sIdx];
     const tone: RampTone = lens === 'logit' ? 'viridian' : 'ochre';
-    const h = map.length;
-    const w = map[0].length;
-    const cw = S / w;
-    const ch = S / h;
-    for (let r = 0; r < h; r++) {
-      for (let col = 0; col < w; col++) {
+    const cw = S / map[0].length;
+    const ch = S / map.length;
+    for (let r = 0; r < map.length; r++) {
+      for (let col = 0; col < map[0].length; col++) {
         const v = Math.max(0, Math.min(1, map[r][col]));
         const [rr, gg, bb] = seqRgb(v, tone);
-        ctx.fillStyle = `rgba(${rr},${gg},${bb},${v * 0.58})`;
+        ctx.fillStyle = `rgba(${rr},${gg},${bb},${v * 0.56})`;
         ctx.fillRect(col * cw, r * ch, cw + 0.5, ch + 0.5);
       }
     }
-    // Synchronized probe reticle + 5x5 neighborhood box
     const cell8 = S / 8;
     const px = (probe[1] + 0.5) * cell8;
     const py = (probe[0] + 0.5) * cell8;
@@ -168,21 +176,20 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
       const bw = Math.min(S - x0, (boxRad * 2 + 1) * cell8);
       const bh = Math.min(S - y0, (boxRad * 2 + 1) * cell8);
       ctx.strokeStyle = PALETTE.cnn;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.strokeRect(x0, y0, bw, bh);
     }
-    ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2);
     ctx.fillStyle = PALETTE.cnn; ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
   }, [imgObj, cnnEntry, step, lens, probe]);
 
-  // Draw synchronized ViT photo (Curved Attention Beam Arcs OR Spatial Logit Lens)
   useEffect(() => {
     const c = vitCanvasRef.current;
     if (!c || !vitEntry) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    const S = 280;
+    const S = 300;
     c.width = S;
     c.height = S;
     ctx.clearRect(0, 0, S, S);
@@ -199,26 +206,24 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
         for (let col = 0; col < map[0].length; col++) {
           const v = Math.max(0, Math.min(1, map[r][col]));
           const [rr, gg, bb] = seqRgb(v, 'viridian');
-          ctx.fillStyle = `rgba(${rr},${gg},${bb},${v * 0.58})`;
+          ctx.fillStyle = `rgba(${rr},${gg},${bb},${v * 0.56})`;
           ctx.fillRect(col * cw, r * ch, cw + 0.5, ch + 0.5);
         }
       }
     } else {
-      // Heatmap wash
       for (let r = 0; r < 8; r++) {
         for (let col = 0; col < 8; col++) {
           const raw = vitAttnVec[r * 8 + col];
           if (attnMode === 'diff') {
-            ctx.fillStyle = raw >= 0 ? `rgba(200,75,49,${raw * 0.6})` : `rgba(29,78,137,${-raw * 0.55})`;
+            ctx.fillStyle = raw >= 0 ? `rgba(217,72,43,${raw * 0.6})` : `rgba(29,78,216,${-raw * 0.55})`;
           } else {
             const [rr, gg, bb] = seqRgb(Math.max(0, raw), 'terracotta');
-            ctx.fillStyle = `rgba(${rr},${gg},${bb},${Math.max(0, raw) * 0.52})`;
+            ctx.fillStyle = `rgba(${rr},${gg},${bb},${Math.max(0, raw) * 0.5})`;
           }
           ctx.fillRect(col * cell8, r * cell8, cell8 + 0.4, cell8 + 0.4);
         }
       }
 
-      // Draw curved top-8 attention rays from probe patch!
       const sx = (probe[1] + 0.5) * cell8;
       const sy = (probe[0] + 0.5) * cell8;
       const ranked = vitAttnVec
@@ -234,19 +239,19 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
         const tx = (tc + 0.5) * cell8;
         const ty = (tr + 0.5) * cell8;
         const mx = (sx + tx) / 2;
-        const my = (sy + ty) / 2 - Math.min(34, Math.hypot(tx - sx, ty - sy) * 0.22);
+        const my = (sy + ty) / 2 - Math.min(36, Math.hypot(tx - sx, ty - sy) * 0.22);
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(mx, my, tx, ty);
         ctx.strokeStyle =
           attnMode === 'diff' && item.v < 0
-            ? `rgba(29,78,137,${0.3 + item.score * 0.65})`
-            : `rgba(255,255,255,${0.35 + item.score * 0.6})`;
-        ctx.lineWidth = 1 + item.score * 2.4;
+            ? `rgba(29,78,216,${0.3 + item.score * 0.65})`
+            : `rgba(255,255,255,${0.38 + item.score * 0.58})`;
+        ctx.lineWidth = 1.1 + item.score * 2.4;
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(tx, ty, 2 + item.score * 2.5, 0, Math.PI * 2);
+        ctx.arc(tx, ty, 2.2 + item.score * 2.6, 0, Math.PI * 2);
         ctx.fillStyle = attnMode === 'diff' && item.v < 0 ? PALETTE.cnn : PALETTE.vit;
         ctx.fill();
       }
@@ -258,13 +263,13 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     ctx.lineWidth = 2.6;
     ctx.strokeRect(probe[1] * cell8 + 1, probe[0] * cell8 + 1, cell8 - 2, cell8 - 2);
     ctx.strokeStyle = PALETTE.vit;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.5;
     ctx.strokeRect(probe[1] * cell8 + 1, probe[0] * cell8 + 1, cell8 - 2, cell8 - 2);
     ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2);
     ctx.fillStyle = '#fff'; ctx.fill();
   }, [imgObj, vitEntry, step, lens, probe, vitAttnVec, attnMode]);
 
-  const handleProbe = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerProbe = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const col = Math.min(7, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * 8)));
     const row = Math.min(7, Math.max(0, Math.floor(((e.clientY - rect.top) / rect.height) * 8)));
@@ -273,7 +278,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
   if (!data || !meta || !cnnEntry || !vitEntry) {
     return (
-      <EditorialStage label="Lab 3" title="Split-Curtain Microscope: CNN vs. ViT">
+      <EditorialStage label="Lab 4" title="CNN vs. ViT Side-by-Side Microscope">
         <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading activation microscope...</div>
       </EditorialStage>
     );
@@ -285,44 +290,81 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
   const cFlip = cnnEntry.stepsMeta[0].predIdx !== meta.trueLabel && cnnEntry.stepsMeta[7]?.predIdx === meta.trueLabel;
   const vFlip = vitEntry.stepsMeta[0].predIdx !== meta.trueLabel && vitEntry.stepsMeta[7]?.predIdx === meta.trueLabel;
 
+  const missions = [
+    {
+      id: 'flip',
+      label: 'Jump between pass 1 & pass 8',
+      onClick: () => {
+        setPlaying(false);
+        setLens('logit');
+        setStep((s) => (s === 1 ? 8 : 1));
+        setActiveMission('flip');
+      },
+    },
+    {
+      id: 'rollout',
+      label: 'See multi-hop ViT rollout',
+      onClick: () => {
+        setPlaying(false);
+        setLens('rays');
+        setAttnMode('rollout');
+        setStep(8);
+        setActiveMission('rollout');
+      },
+    },
+    {
+      id: 'heads',
+      label: 'Watch heads switch roles',
+      onClick: () => {
+        setPlaying(false);
+        setLens('features');
+        setActiveHead(0);
+        setStep(8);
+        setActiveMission('heads');
+      },
+    },
+  ];
+
+  const spotMap =
+    spotlightCh?.arch === 'cnn'
+      ? cnnEntry.channelsByStep[chKey]?.[spotlightCh.idx]
+      : spotlightCh?.arch === 'vit'
+        ? vitEntry.channelsByStep[chKey]?.[spotlightCh.idx]
+        : null;
+
   return (
     <EditorialStage
       id="fig-microscope"
-      label="Lab 3"
-      title="CNN vs. ViT Side-by-Side Microscope: Attention Rays, Logit Lens & Head Roles"
+      label="Lab 4"
+      title="CNN vs. ViT Microscope: Watch Both Models Think Step by Step"
       controls={
         <div className="seg-group" role="tablist">
           <button type="button" className={`seg-btn ${lens === 'rays' ? 'active' : ''}`} onClick={() => setLens('rays')}>
-            Attention Rays &amp; Delta
+            Where They Look
           </button>
           <button type="button" className={`seg-btn ${lens === 'logit' ? 'active' : ''}`} onClick={() => setLens('logit')}>
-            Spatial Logit Lens
+            Patch Votes
           </button>
-          <button type="button" className={`seg-btn ${lens === 'channels' ? 'active' : ''}`} onClick={() => setLens('channels')}>
-            Channels on Photo
-          </button>
-          <button type="button" className={`seg-btn vit ${lens === 'heads' ? 'active' : ''}`} onClick={() => setLens('heads')}>
-            Head Role Switching
+          <button type="button" className={`seg-btn vit ${lens === 'features' ? 'active' : ''}`} onClick={() => setLens('features')}>
+            Channels &amp; Head Roles
           </button>
         </div>
       }
       caption={
         <>
-          <strong>Try this:</strong> Move your mouse smoothly across either photograph to cast live
-          curved attention rays on the Looped ViT while inspecting the CNN&apos;s local receptive
-          box and edit-delta trace at that exact pixel. Switch to{' '}
-          <strong>Head Role Switching</strong> to see how one shared Q/K/V matrix lets different
-          heads swap between tight local focus and broad global routing across iterations.
+          <strong>Mouse or touch:</strong> Slide across either photo to cast curved ViT attention rays and inspect the CNN neighborhood box at the same patch. Click the orange <strong>Edit Δ</strong> sparkline to jump to any step <code>t</code>.
           <br />
-          <MathDrawerTrigger label="Read Spatial Logit Lens & Rollout formulas" title="Mechanistic Lenses">
-            <p>Because both heads apply LayerNorm and a linear map after global average pooling, applying that head at every spatial location yields exact per-patch class votes.</p>
+          <MathDrawerTrigger label="Peek at Logit Lens & Rollout math" title="Mechanistic Lenses">
+            <p>Because both heads apply LayerNorm and a linear map after global average pooling, applying that head at every spatial patch produces exact per-patch class votes.</p>
             <p>Multi-hop Attention Rollout tracks cumulative token mixing across loops:</p>
             <Tex display tex="\tilde{A}_t = \prod_{k=1}^{t} \big(0.5\, A_k + 0.5\, I\big)" />
           </MathDrawerTrigger>
         </>
       }
     >
-      {/* Photo selector + jump to flip */}
+      <GuidedMissions missions={missions} activeId={activeMission} sectionId="sec-microscope" />
+
+      {/* Photo Strip + Flip Jump */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
         <div className="thumb-strip" style={{ paddingBottom: 2 }}>
           {data.microscopeMeta.map((m, i) => (
@@ -330,10 +372,13 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               key={m.id}
               type="button"
               className={`thumb-btn ${i === selectedSampleIdx ? 'active' : ''}`}
-              onClick={() => setSelectedSampleIdx(i)}
+              onClick={() => {
+                markExplored('sec-microscope');
+                setSelectedSampleIdx(i);
+              }}
               title={m.trueClass}
             >
-              <img src={`${import.meta.env.BASE_URL}${m.imageUrl}`} alt={m.trueClass} style={{ width: 42, height: 42 }} />
+              <img src={`${import.meta.env.BASE_URL}${m.imageUrl}`} alt={m.trueClass} style={{ width: 40, height: 40 }} />
               {m.isFlipCandidate && <span className="flip-pip">flip</span>}
             </button>
           ))}
@@ -343,52 +388,60 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             type="button"
             className="chip-btn recall-active"
             onClick={() => {
+              markExplored('sec-microscope');
               setPlaying(false);
               setStep(step === 1 ? 8 : 1);
             }}
           >
-            <Sparkles size={11} /> Jump to {step === 1 ? 'Corrected (t=8)' : 'Wrong Start (t=1)'}
+            <Sparkles size={11} /> Jump to {step === 1 ? 'pass 8 (corrected)' : 'pass 1 (wrong guess)'}
           </button>
         )}
       </div>
 
-      {/* Synchronized Timeline Scrubber with honest keyframe markers */}
+      {/* Synchronized Timeline Scrubber + Step Pills */}
       <div className="ctrl-row" style={{ justifyContent: 'space-between', marginBottom: 14, paddingBottom: 10, borderBottom: `1px solid ${PALETTE.border}` }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 320px' }}>
-          <button type="button" className="chip-btn primary" onClick={() => setPlaying((p) => !p)}>
-            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause' : 'Play'}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="chip-btn primary"
+            onClick={() => {
+              markExplored('sec-microscope');
+              setPlaying((p) => !p);
+            }}
+          >
+            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause' : 'Play 1..16'}
           </button>
-          <div style={{ flex: 1, maxWidth: 320 }}>
-            <input
-              type="range"
-              min={1}
-              max={16}
-              value={step}
-              onChange={(e) => {
-                setPlaying(false);
-                setStep(Number(e.target.value));
-              }}
-              style={{ width: '100%', accentColor: PALETTE.cnn }}
-            />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 9, color: PALETTE.inkMuted }}>
-              <span>1</span><span>4</span><span style={{ color: PALETTE.ochre, fontWeight: 600 }}>T=8</span><span>12</span><span>16</span>
-            </div>
+          <div className="step-pills">
+            {[1, 2, 4, 6, 8, 12, 16].map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`step-pill ${t === 8 ? 'mark' : ''} ${step === t ? 'active' : ''}`}
+                onClick={() => {
+                  markExplored('sec-microscope');
+                  setPlaying(false);
+                  setStep(t);
+                }}
+              >
+                {t}
+              </button>
+            ))}
           </div>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
-            t = <strong>{step}</strong>/16
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.6, color: PALETTE.inkSecondary, fontVariantNumeric: 'tabular-nums' }}>
+            t = <strong>{step}</strong>/16{step > 8 ? ' (extra)' : ''}
           </span>
         </div>
 
         {lens === 'rays' && (
           <div className="seg-group">
             <button type="button" className={`seg-btn vit ${attnMode === 'single' ? 'active' : ''}`} onClick={() => setAttnMode('single')}>
-              Single-Step Aₜ
+              Direct Aₜ
             </button>
             <button type="button" className={`seg-btn vit ${attnMode === 'rollout' ? 'active' : ''}`} onClick={() => setAttnMode('rollout')}>
-              Rollout Ãₜ
+              Multi-Hop Ãₜ
             </button>
             <button type="button" className={`seg-btn vit ${attnMode === 'diff' ? 'active' : ''}`} onClick={() => setAttnMode('diff')}>
-              Shift A₈ − A₁
+              Shift A₈−A₁
             </button>
           </div>
         )}
@@ -396,175 +449,316 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
       {(lens === 'rays' || lens === 'logit') && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
-          {/* CNN Side */}
+          {/* CNN Panel */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.6 }}>
               <strong style={{ color: PALETTE.cnn }}>Looped ConvNeXt CNN</strong>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: cMeta.predIdx === meta.trueLabel ? PALETTE.recall : PALETTE.danger, fontVariantNumeric: 'tabular-nums' }}>
-                {cMeta.predClass} ({(cMeta.top3[0].prob * 100).toFixed(0)}%) {cMeta.predIdx === meta.trueLabel ? '✓' : '✗'}
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: cMeta.predIdx === meta.trueLabel ? PALETTE.recall : PALETTE.danger }}>
+                {cMeta.predIdx === meta.trueLabel ? 'Correct ✓' : 'Wrong ✗'}
               </span>
             </div>
             <canvas
               ref={cnnCanvasRef}
-              onMouseMove={handleProbe}
-              onClick={handleProbe}
-              style={{ width: '100%', maxWidth: 340, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, cursor: 'crosshair' }}
+              onPointerDown={(e) => { markExplored('sec-microscope'); handlePointerProbe(e); }}
+              onPointerMove={handlePointerProbe}
+              style={{ width: '100%', maxWidth: 340, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
             />
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8, maxWidth: 340 }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.inkMuted, whiteSpace: 'nowrap' }}>
-                Edit Δ at probe:
-              </span>
-              <svg viewBox="0 0 160 28" style={{ width: '100%', height: 28, background: PALETTE.surfaceSubtle }}>
-                <path
-                  d={cDeltaSeries
-                    .map((v, i) => `${i === 0 ? 'M' : 'L'} ${((i / 15) * 156 + 2).toFixed(1)} ${(25 - v * 21).toFixed(1)}`)
-                    .join(' ')}
-                  fill="none"
-                  stroke={PALETTE.ochre}
-                  strokeWidth={1.7}
-                />
-                <circle
-                  cx={((step - 1) / 15) * 156 + 2}
-                  cy={25 - (cDeltaSeries[step - 1] ?? 0) * 21}
-                  r={3}
-                  fill={PALETTE.cnn}
-                />
-              </svg>
+            <div style={{ maxWidth: 340 }}>
+              <ProbMeters
+                compact
+                accent={PALETTE.cnn}
+                entries={cMeta.top3.map((item) => ({
+                  label: item.className,
+                  prob: item.prob,
+                  isTrue: item.classIdx === meta.trueLabel,
+                }))}
+              />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.inkMuted, whiteSpace: 'nowrap' }}>
+                  Edit Δ (click):
+                </span>
+                <svg
+                  viewBox="0 0 160 28"
+                  style={{ width: '100%', height: 28, background: PALETTE.paperTop, borderRadius: 4, border: `1px solid ${PALETTE.border}`, cursor: 'pointer' }}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+                    setPlaying(false);
+                    setStep(Math.min(16, Math.max(1, Math.round(frac * 15) + 1)));
+                  }}
+                >
+                  <path
+                    d={cDeltaSeries
+                      .map((v, i) => `${i === 0 ? 'M' : 'L'} ${((i / 15) * 154 + 3).toFixed(1)} ${(25 - v * 20).toFixed(1)}`)
+                      .join(' ')}
+                    fill="none"
+                    stroke={PALETTE.ochre}
+                    strokeWidth={1.8}
+                  />
+                  <circle cx={((step - 1) / 15) * 154 + 3} cy={25 - (cDeltaSeries[step - 1] ?? 0) * 20} r={3.4} fill={PALETTE.cnn} />
+                </svg>
+              </div>
             </div>
           </div>
 
-          {/* ViT Side */}
+          {/* ViT Panel */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.6 }}>
               <strong style={{ color: PALETTE.vit }}>Looped Vision Transformer</strong>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: vMeta.predIdx === meta.trueLabel ? PALETTE.recall : PALETTE.danger, fontVariantNumeric: 'tabular-nums' }}>
-                {vMeta.predClass} ({(vMeta.top3[0].prob * 100).toFixed(0)}%) {vMeta.predIdx === meta.trueLabel ? '✓' : '✗'}
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: vMeta.predIdx === meta.trueLabel ? PALETTE.recall : PALETTE.danger }}>
+                {vMeta.predIdx === meta.trueLabel ? 'Correct ✓' : 'Wrong ✗'}
               </span>
             </div>
             <canvas
               ref={vitCanvasRef}
-              onMouseMove={handleProbe}
-              onClick={handleProbe}
-              style={{ width: '100%', maxWidth: 340, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, cursor: 'crosshair' }}
+              onPointerDown={(e) => { markExplored('sec-microscope'); handlePointerProbe(e); }}
+              onPointerMove={handlePointerProbe}
+              style={{ width: '100%', maxWidth: 340, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
             />
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, marginTop: 8 }}>
-              {lens === 'logit'
-                ? `Green = per-patch vote for "${meta.trueClass}" before global pooling`
-                : `Probe patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'red = gained by t=8, blue = lost' : `snapshot t = ${attnKey}`}`}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {lens === 'channels' && (
-        <div className="grid-2">
-          <div>
-            <div style={{ fontSize: 11.8, fontWeight: 600, color: PALETTE.cnn, marginBottom: 8 }}>
-              Looped CNN Top 8 Channels (registered on photo · snapshot t = {chKey})
-            </div>
-            <div className="channel-grid">
-              {(cnnEntry.channelsByStep[chKey] ?? []).map((m, i) => (
-                <div key={i}>
-                  <RegisteredOverlay imgObj={imgObj} map={m} tone="blue" ghostBg opacity={0.72} size={112} />
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, color: PALETTE.inkMuted, textAlign: 'center', marginTop: 2 }}>
-                    ch {cnnEntry.channelIds[i]}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="panel-rule-left">
-            <div style={{ fontSize: 11.8, fontWeight: 600, color: PALETTE.vit, marginBottom: 8 }}>
-              Looped ViT Top 8 Channels (registered on photo · snapshot t = {chKey})
-            </div>
-            <div className="channel-grid">
-              {(vitEntry.channelsByStep[chKey] ?? []).map((m, i) => (
-                <div key={i}>
-                  <RegisteredOverlay imgObj={imgObj} map={m} tone="terracotta" ghostBg opacity={0.72} size={112} />
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, color: PALETTE.inkMuted, textAlign: 'center', marginTop: 2 }}>
-                    ch {vitEntry.channelIds[i]}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {lens === 'heads' && (
-        <div className="grid-aside" style={{ alignItems: 'start' }}>
-          <div>
-            <div style={{ fontSize: 11.8, fontWeight: 600, color: PALETTE.vit, marginBottom: 8 }}>
-              6 Shared Attention Heads from Peak Object Patch (snapshot t = {headKey})
-            </div>
-            <div className="heads-grid">
-              {(vitEntry.headMapsByStep?.[headKey] ?? []).map((hm, hi) => (
-                <div key={hi}>
-                  <RegisteredOverlay imgObj={imgObj} map={hm} tone={hi % 2 === 0 ? 'terracotta' : 'blue'} ghostBg opacity={0.76} size={120} />
-                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.inkSecondary, textAlign: 'center', marginTop: 3 }}>
-                    Head {hi + 1}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="panel-rule-left">
-            <div style={{ fontSize: 11.8, fontWeight: 600, marginBottom: 6 }}>
-              Mean Attention Distance Across Loops (t = 1..16)
-            </div>
-            {headStats && headStats.length > 0 ? (() => {
-              const allD = headStats.flatMap((hs) => hs.meanDist);
-              const dMin = Math.floor((Math.min(...allD) - 0.25) * 2) / 2;
-              const dMax = Math.ceil((Math.max(...allD) + 0.25) * 2) / 2;
-              const span = Math.max(dMax - dMin, 0.5);
-              const py = (v: number) => 20 + (1 - (v - dMin) / span) * 155;
-              const colors = [PALETTE.vit, '#6d6e76', PALETTE.cnn, '#968f80', PALETTE.ochre, PALETTE.recall];
-              return (
-                <svg viewBox="0 0 320 210" style={{ width: '100%', height: 'auto', display: 'block' }}>
-                  {[0, 0.5, 1].map((u) => {
-                    const val = dMin + u * span;
-                    const y = py(val);
-                    return (
-                      <g key={u}>
-                        <line x1={38} y1={y} x2={308} y2={y} stroke="#e5e0d4" />
-                        <text x={33} y={y + 3} textAnchor="end" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
-                          {val.toFixed(1)}
-                        </text>
-                      </g>
-                    );
-                  })}
-                  {[1, 4, 8, 12, 16].map((t) => (
-                    <text key={t} x={38 + ((t - 1) / 15) * 270} y={191} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
-                      {t}
-                    </text>
-                  ))}
-                  <text x={173} y={206} textAnchor="middle" fontSize={10} fill={PALETTE.inkSecondary}>Loop step (t)</text>
-                  {headStats.map((hs, idx) => {
-                    const d = hs.meanDist
-                      .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(38 + (i / 15) * 270).toFixed(1)} ${py(v).toFixed(1)}`)
-                      .join(' ');
-                    const isHighlight = idx === 0 || idx === 1 || idx === 2 || idx === 5;
-                    return (
-                      <path key={idx} d={d} fill="none" stroke={colors[idx % colors.length]} strokeWidth={isHighlight ? 2.2 : 1.3} opacity={isHighlight ? 1 : 0.65} />
-                    );
-                  })}
-                  <line x1={38 + ((step - 1) / 15) * 270} y1={20} x2={38 + ((step - 1) / 15) * 270} y2={175} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1} />
-                </svg>
-              );
-            })() : (
-              <div style={{ fontSize: 11.8, color: PALETTE.inkMuted }}>
-                Per-head distance trajectories will populate once the v2 Tesla T4 internals run finishes.
+            <div style={{ maxWidth: 340 }}>
+              <ProbMeters
+                compact
+                accent={PALETTE.vit}
+                entries={vMeta.top3.map((item) => ({
+                  label: item.className,
+                  prob: item.prob,
+                  isTrue: item.classIdx === meta.trueLabel,
+                }))}
+              />
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, marginTop: 9 }}>
+                {lens === 'logit'
+                  ? `Green = per-patch vote for "${meta.trueClass}" before pooling`
+                  : `Patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'red = gained at t=8, blue = lost' : `snapshot t = ${attnKey}`}`}
               </div>
-            )}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', fontSize: 10, fontFamily: 'var(--font-mono)', marginTop: 6, color: PALETTE.inkSecondary }}>
-              <span><span className="legend-dot" style={{ background: PALETTE.vit }} />H1</span>
-              <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />H3</span>
-              <span><span className="legend-dot" style={{ background: PALETTE.ochre }} />H5</span>
-              <span><span className="legend-dot" style={{ background: PALETTE.recall }} />H6</span>
             </div>
           </div>
         </div>
       )}
+
+      {lens === 'features' && (
+        <div>
+          {/* Spotlight view when any channel thumbnail is clicked */}
+          {spotlightCh && spotMap && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                padding: '12px 14px',
+                background: PALETTE.paperTop,
+                border: `1px solid ${PALETTE.border}`,
+                borderRadius: 8,
+                marginBottom: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ width: 148 }}>
+                <RegisteredOverlay
+                  imgObj={imgObj}
+                  map={spotMap}
+                  tone={spotlightCh.arch === 'cnn' ? 'blue' : 'terracotta'}
+                  ghostBg
+                  opacity={0.78}
+                  size={148}
+                />
+              </div>
+              <div style={{ flex: '1 1 240px' }}>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
+                  Spotlighting {spotlightCh.arch === 'cnn' ? 'Looped CNN' : 'Looped ViT'} Channel #{
+                    (spotlightCh.arch === 'cnn' ? cnnEntry.channelIds : vitEntry.channelIds)[spotlightCh.idx]
+                  } at t = {chKey}
+                </div>
+                <p style={{ margin: '6px 0 8px', fontSize: 13, color: PALETTE.inkSecondary }}>
+                  Because every channel is normalized globally across all steps, dim colors mean the channel is quiet at this pass and bright colors mean it lights up strongly on the object.
+                </p>
+                <button type="button" className="chip-btn" onClick={() => setSpotlightCh(null)}>
+                  Close spotlight
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Channels Row */}
+          <div className="grid-2" style={{ marginBottom: 22 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: PALETTE.cnn, marginBottom: 7 }}>
+                CNN Top 8 Channels (click to spotlight · t = {chKey})
+              </div>
+              <div className="channel-grid">
+                {(cnnEntry.channelsByStep[chKey] ?? []).map((m, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSpotlightCh({ arch: 'cnn', idx: i })}
+                    style={{
+                      border: spotlightCh?.arch === 'cnn' && spotlightCh.idx === i ? `2px solid ${PALETTE.cnn}` : '1px solid transparent',
+                      padding: 1,
+                      background: 'transparent',
+                      cursor: 'pointer',
+                      borderRadius: 5,
+                    }}
+                  >
+                    <RegisteredOverlay imgObj={imgObj} map={m} tone="blue" ghostBg opacity={0.72} size={112} />
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, color: PALETTE.inkMuted, textAlign: 'center', marginTop: 2 }}>
+                      ch {cnnEntry.channelIds[i]}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="panel-rule-left">
+              <div style={{ fontSize: 12, fontWeight: 600, color: PALETTE.vit, marginBottom: 7 }}>
+                ViT Top 8 Channels (click to spotlight · t = {chKey})
+              </div>
+              <div className="channel-grid">
+                {(vitEntry.channelsByStep[chKey] ?? []).map((m, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setSpotlightCh({ arch: 'vit', idx: i })}
+                    style={{
+                      border: spotlightCh?.arch === 'vit' && spotlightCh.idx === i ? `2px solid ${PALETTE.vit}` : '1px solid transparent',
+                      padding: 1,
+                      background: 'transparent',
+                      cursor: 'pointer',
+                      borderRadius: 5,
+                    }}
+                  >
+                    <RegisteredOverlay imgObj={imgObj} map={m} tone="terracotta" ghostBg opacity={0.72} size={112} />
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: 9.5, color: PALETTE.inkMuted, textAlign: 'center', marginTop: 2 }}>
+                      ch {vitEntry.channelIds[i]}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ViT Shared Heads + Interactive All-6-Head Legend */}
+          <div style={{ paddingTop: 18, borderTop: `1px solid ${PALETTE.border}` }}>
+            <div className="grid-aside" style={{ alignItems: 'start' }}>
+              <div>
+                <div style={{ fontSize: 12.2, fontWeight: 600, color: PALETTE.vit, marginBottom: 8 }}>
+                  ViT 6 Shared Attention Heads from Peak Object Patch (t = {headKey})
+                </div>
+                <div className="heads-grid">
+                  {(vitEntry.headMapsByStep?.[headKey] ?? []).map((hm, hi) => (
+                    <button
+                      key={hi}
+                      type="button"
+                      onClick={() => setActiveHead((cur) => (cur === hi ? null : hi))}
+                      style={{
+                        border: activeHead === hi ? `2px solid ${HEAD_COLORS[hi]}` : `1px solid ${PALETTE.border}`,
+                        borderRadius: 5,
+                        padding: 3,
+                        background: activeHead === hi ? PALETTE.paperTop : '#fff',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <RegisteredOverlay imgObj={imgObj} map={hm} tone={hi % 2 === 0 ? 'terracotta' : 'blue'} ghostBg opacity={0.76} size={116} />
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: activeHead === hi ? 700 : 500, color: HEAD_COLORS[hi], textAlign: 'center', marginTop: 3 }}>
+                        Head {hi + 1}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="panel-rule-left">
+                <div style={{ fontSize: 12.2, fontWeight: 600, marginBottom: 6 }}>
+                  Mean Attention Distance Across Loops (t = 1..16)
+                </div>
+                {headStats && headStats.length > 0 ? (() => {
+                  const allD = headStats.flatMap((hs) => hs.meanDist);
+                  const dMin = Math.floor((Math.min(...allD) - 0.25) * 2) / 2;
+                  const dMax = Math.ceil((Math.max(...allD) + 0.25) * 2) / 2;
+                  const span = Math.max(dMax - dMin, 0.5);
+                  const py = (v: number) => 18 + (1 - (v - dMin) / span) * 155;
+                  return (
+                    <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
+                      {[0, 0.5, 1].map((u) => {
+                        const val = dMin + u * span;
+                        const y = py(val);
+                        return (
+                          <g key={u}>
+                            <line x1={38} y1={y} x2={308} y2={y} stroke="#e2e5ee" />
+                            <text x={33} y={y + 3} textAnchor="end" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                              {val.toFixed(1)}
+                            </text>
+                          </g>
+                        );
+                      })}
+                      {[1, 4, 8, 12, 16].map((t) => (
+                        <text key={t} x={38 + ((t - 1) / 15) * 270} y={189} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                          {t}
+                        </text>
+                      ))}
+                      <text x={173} y={203} textAnchor="middle" fontSize={10} fill={PALETTE.inkSecondary}>Loop pass (t)</text>
+                      {headStats.map((hs, idx) => {
+                        const d = hs.meanDist
+                          .map((v, i) => `${i === 0 ? 'M' : 'L'} ${(38 + (i / 15) * 270).toFixed(1)} ${py(v).toFixed(1)}`)
+                          .join(' ');
+                        const isFocused = activeHead === null || activeHead === idx;
+                        return (
+                          <path
+                            key={idx}
+                            d={d}
+                            fill="none"
+                            stroke={HEAD_COLORS[idx % HEAD_COLORS.length]}
+                            strokeWidth={activeHead === idx ? 3 : isFocused ? 2 : 1.1}
+                            opacity={isFocused ? 1 : 0.22}
+                          />
+                        );
+                      })}
+                      <line x1={38 + ((step - 1) / 15) * 270} y1={18} x2={38 + ((step - 1) / 15) * 270} y2={173} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1.1} />
+                    </svg>
+                  );
+                })() : (
+                  <div style={{ fontSize: 12, color: PALETTE.inkMuted }}>Head distance statistics unavailable.</div>
+                )}
+
+                {/* All 6 heads clickable! */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
+                  {Array.from({ length: headStats?.length || 6 }, (_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={`legend-chip ${activeHead === idx ? 'active' : ''}`}
+                      onClick={() => setActiveHead((cur) => (cur === idx ? null : idx))}
+                    >
+                      <span className="legend-dot" style={{ background: HEAD_COLORS[idx % HEAD_COLORS.length] }} />
+                      H{idx + 1}
+                    </button>
+                  ))}
+                  {activeHead !== null && (
+                    <button type="button" className="legend-chip" onClick={() => setActiveHead(null)}>
+                      All
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <LiveTakeaway tone={lens === 'features' ? 'terracotta' : 'blue'}>
+        {lens === 'features' ? (
+          <>
+            Even though the ViT reuses one single Q/K/V matrix on every pass, its 6 heads do <strong>not</strong> stay locked to one distance. Click any head pill (H1 to H6) above to watch it shift between tighter local focus and broad global routing as the representation changes.
+          </>
+        ) : lens === 'logit' ? (
+          <>
+            At pass <strong>t = {step}</strong>, the CNN gives <strong>{meta.trueClass}</strong>{' '}
+            <strong>{(cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100 >= 1 ? `${((cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100).toFixed(0)}%` : 'low confidence'}</strong>{' '}
+            while the ViT leans on <strong>{vMeta.predClass}</strong> ({(vMeta.top3[0].prob * 100).toFixed(0)}%). Bright green patches are already voting for the right object before the final average pool.
+          </>
+        ) : (
+          <>
+            Hovering patch <strong>({probe[0] + 1}, {probe[1] + 1})</strong>: the CNN gathers cues inside its blue local box (growing outward with <code>t</code>), while the ViT pulls straight across the photo along curved white arcs.
+          </>
+        )}
+      </LiveTakeaway>
     </EditorialStage>
   );
 };

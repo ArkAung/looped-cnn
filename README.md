@@ -43,7 +43,7 @@ Flips between `t = 1` and `t = 8`: `iso_cnn_looped_1x8` fixed 390 early mistakes
 | Variant | Step 4 Acc | Step 8 Acc | Best Val Acc |
 |---|---:|---:|---:|
 | `abl_baseline_ln_inj_prog` | 84.2% | 85.2% | 84.1% |
-| `abl_batchnorm_trap` | 73.0% | 79.8% | 81.5% |
+| `abl_batchnorm_trap` | 73.1% | 79.8% | 81.5% |
 | `abl_no_input_injection` | 84.4% | 85.3% | 83.6% |
 | `abl_final_loss_only` | 67.4% | 85.6% | 83.8% |
 | `abl_step_embed` | 83.3% | 84.9% | 84.1% |
@@ -64,8 +64,8 @@ Both natural-image models (`cnn_stem/step/head.onnx`, `vit_stem/step/head.onnx`,
 
 - `looped_vision/`: Core PyTorch package (`models/`, `data/`, `training/`, `export/` including `act1_onnx.py`).
 - `notebooks/`: Reproducible Colab Pro notebooks (`T4`, `L4`, or `A100`).
-- `scripts/`: CLI runners (`run_act1.py`, `run_act1_internals.py`, `run_act1_compare.py`, `run_act2.py`), telemetry verifier (`verify_site_data.py`), and Kaggle 2-GPU launcher (`kaggle_runner.py`).
-- `site/`: Self-hosted-font interactive monograph built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web`.
+- `scripts/`: CLI runners (`run_act1.py`, `run_act1_internals.py`, `run_act1_compare.py`, `run_act2.py`), data verifier (`verify_site_data.py`), and Kaggle 2-GPU launcher (`kaggle_runner.py`).
+- `site/`: Self-hosted-font interactive playbook built with React, TypeScript, Vite, KaTeX, and `onnxruntime-web`.
 - `tests/`: Pytest suite covering shapes, FLOPs, mazes, progressive loss, and ONNX parity (`11/11` passing).
 
 ## Quick Start (Local)

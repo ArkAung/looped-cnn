@@ -1,7 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Eye, PenLine } from 'lucide-react';
 import { Act1BenchmarksData, Act1CompareData, Act1InternalsData, LoopingTransitions } from '../types/data';
-import { EditorialStage, MathDrawerTrigger } from './EditorialChrome';
+import { useExplainer } from '../context/ExplainerContext';
+import { EditorialStage, LiveTakeaway, MathDrawerTrigger } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
 import { Tex } from './Math';
 
@@ -12,14 +13,17 @@ interface Props {
 }
 
 type XrayTab = 'illusion' | 'reality';
+type ModelChoice = 'iso_cnn_looped_1x8' | 'vit_looped' | 'stabilized';
 
 export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmarks, compare }) => {
+  const { markExplored } = useExplainer();
   const [revealed, setRevealed] = useState(false);
   const [sketchPts, setSketchPts] = useState<[number, number][]>([]);
   const [drawing, setDrawing] = useState(false);
-  const [calA, setCalA] = useState(1);
-  const [calB, setCalB] = useState(8);
-  const [transModel, setTransModel] = useState<'iso_cnn_looped_1x8' | 'vit_looped' | 'stabilized'>('iso_cnn_looped_1x8');
+  const [calIdxA, setCalIdxA] = useState(0);
+  const [calIdxB, setCalIdxB] = useState(3);
+  const [transModel, setTransModel] = useState<ModelChoice>('iso_cnn_looped_1x8');
+  const [tugStep, setTugStep] = useState(8);
   const [xray, setXray] = useState<XrayTab>('reality');
   const [showStabilized, setShowStabilized] = useState(true);
   const [hoverCka, setHoverCka] = useState<[number, number] | null>(null);
@@ -42,6 +46,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
   const yMax = 0.92;
   const sx = (t: number) => pad.l + ((t - 1) / Math.max(maxT - 1, 1)) * plotW;
   const sy = (v: number) => pad.t + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+  const invSy = (y: number) => yMin + ((pad.t + plotH - y) / plotH) * (yMax - yMin);
 
   const linePath = (arr: number[], limit = arr.length) =>
     arr
@@ -62,14 +67,14 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
     });
   };
 
-  // Caliper transition lookup
-  const calSteps = cnn?.caliperSteps ?? [1, 8, 16, 24];
-  const activeSweep = transModel === 'stabilized' && stab ? stab : transModel === 'vit_looped' ? vit : cnn;
-  const nearestCal = (t: number) =>
-    calSteps.reduce((b, k) => (Math.abs(k - t) < Math.abs(b - t) ? k : b), calSteps[0]);
-  const sA = nearestCal(Math.min(calA, calB - 1));
-  const sB = nearestCal(Math.max(calB, sA + 1));
+  // Discrete caliper steps (every slider notch maps to a real exported transition!)
+  const calSteps = cnn?.caliperSteps ?? [1, 2, 4, 6, 8, 12, 16, 20, 24];
+  const safeIdxA = Math.min(calIdxA, Math.max(0, calSteps.length - 2));
+  const safeIdxB = Math.max(safeIdxA + 1, Math.min(calIdxB, calSteps.length - 1));
+  const sA = calSteps[safeIdxA] ?? 1;
+  const sB = calSteps[safeIdxB] ?? 8;
 
+  const activeSweep = transModel === 'stabilized' && stab ? stab : transModel === 'vit_looped' ? vit : cnn;
   const trans: LoopingTransitions | undefined = useMemo(() => {
     if (!activeSweep) return undefined;
     if (activeSweep.transitionsGrid?.[`${sA}->${sB}`]) {
@@ -80,32 +85,56 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
     return activeSweep.transitions_8_to_24 ?? activeSweep.transitions_1_to_8;
   }, [activeSweep, sA, sB]);
 
-  // Real honest dynamics arrays (fall back cleanly to v1 substepNorms if v2 pending)
-  const cnnNorms = cnn?.stateNorm ?? internals?.models['iso_cnn_looped_1x8']?.substepNorms.map((s) => s.hIn);
-  const cnnDelta = cnn?.absDelta ?? internals?.models['iso_cnn_looped_1x8']?.substepNorms.map((s) => s.scaledDelta);
+  const cnnNorms = cnn?.stateNorm;
+  const cnnDelta = cnn?.absDelta;
+  const vitNorms = vit?.stateNorm;
+  const stabNorms = stab?.stateNorm;
   const cnnRel = cnn?.relResidual ?? benchmarks?.models.find((m) => m.id === 'iso_cnn_looped_1x8')?.dynamics.relResiduals;
   const vitRel = vit?.relResidual ?? benchmarks?.models.find((m) => m.id === 'vit_looped')?.dynamics.relResiduals;
+  const maxRel = Math.max(0.72, ...(cnnRel ?? [0]), ...(vitRel ?? [0])) * 1.06;
   const cnnEffX0 = cnn?.effectiveX0Share;
+  const vitEffX0 = vit?.effectiveX0Share;
   const stabEffX0 = stab?.effectiveX0Share;
   const cka = benchmarks?.models.find((m) => m.id === 'iso_cnn_looped_1x8')?.dynamics.ckaMatrix ?? [];
 
   if (!internals || !cnn || !vit) {
     return (
-      <EditorialStage label="Lab 5" title="Extrapolation Forensics & the Fixed-Point Illusion">
+      <EditorialStage label="Lab 6" title="Extrapolation Forensics & the Fixed-Point Illusion">
         <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading full validation sweep...</div>
       </EditorialStage>
     );
   }
 
+  // Sketch vs real comparison at t=24
+  const sketchEnd = sketchPts.length > 1 ? Math.max(0, Math.min(1, invSy(sketchPts[sketchPts.length - 1][1]))) : null;
+  const cnnEndAcc = cnn.accuracy[cnn.accuracy.length - 1];
+  const vitEndAcc = vit.accuracy[vit.accuracy.length - 1];
+  const stabEndAcc = stab ? stab.accuracy[stab.accuracy.length - 1] : null;
+
+  // Tug-of-war meter readout
+  const tugSweep = transModel === 'stabilized' && stab ? stab : transModel === 'vit_looped' ? vit : cnn;
+  const tugNormArr = tugSweep.stateNorm ?? [];
+  const tugMaxNorm = Math.max(...tugNormArr, 100);
+  const tugCurNorm = tugNormArr[Math.min(tugStep - 1, Math.max(0, tugNormArr.length - 1))] ?? 0;
+  const tugShareArr = tugSweep.effectiveX0Share ?? [];
+  const tugCurShare = tugShareArr[Math.min(tugStep - 1, Math.max(0, tugShareArr.length - 1))] ?? 0.5;
+
   return (
     <EditorialStage
       id="fig-extrapolation"
-      label="Lab 5"
-      title="Extrapolation Forensics: Sketch Your Prediction, Then Uncover Linear Ray Drift"
+      label="Lab 6"
+      title="Looping Too Far: Sketch Your Guess First, Then Reveal What Happens"
       controls={
         <div className="ctrl-row">
           {!revealed ? (
-            <button type="button" className="chip-btn primary" onClick={() => setRevealed(true)}>
+            <button
+              type="button"
+              className="chip-btn primary"
+              onClick={() => {
+                markExplored('sec-extrapolation');
+                setRevealed(true);
+              }}
+            >
               <Eye size={11} /> Reveal Real t = 9..{maxT} Data
             </button>
           ) : (
@@ -117,10 +146,10 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 setSketchPts([]);
               }}
             >
-              <PenLine size={11} /> Reset Sketch
+              <PenLine size={11} /> Sketch Again
             </button>
           )}
-          {stab && (
+          {stab && revealed && (
             <button
               type="button"
               className={`chip-btn ${showStabilized ? 'recall-active' : ''}`}
@@ -133,40 +162,61 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
       }
       caption={
         <>
-          <strong>Why the crash happens:</strong> In standard unrolled training without pre-normalizing{' '}
-          <code>h</code> before recall concatenation, <code>‖hₜ‖₂</code> grows linearly every pass
-          while <code>‖Δhₜ‖₂</code> stays flat. The ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> still drops as{' '}
-          <code>1/t</code>, creating the illusion of fixed-point convergence even as fresh{' '}
-          <code>x₀</code> recall gets drowned out.
+          <strong>Why accuracy crashes:</strong> Without normalizing <code>h</code> before recall concatenation, <code>‖hₜ‖₂</code> grows linearly every pass while <code>‖Δhₜ‖₂</code> stays flat. The ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> still drops like <code>1/t</code>, mimicking convergence even as fresh <code>x₀</code> recall gets drowned out.
           <br />
-          <MathDrawerTrigger label="Why 1/t mimics convergence" title="The Fixed-Point Illusion Proof">
+          <MathDrawerTrigger label="Peek at the 1/t illusion proof" title="The Fixed-Point Illusion Proof">
             <p>Suppose every loop step adds a nearly constant nonzero residual vector of length <Tex tex="c" />:</p>
             <Tex display tex="\|h_t - h_{t-1}\|_2 \approx c, \qquad \|h_t\|_2 \approx t \cdot c" />
             <p>Then the relative residual falls to zero even though the state never stops moving:</p>
             <Tex display tex="\frac{\|h_t - h_{t-1}\|_2}{\|h_t\|_2} \approx \frac{1}{t} \to 0" />
             <p>
-              Simultaneously, the effective weight on fixed-norm stem recall <Tex tex="x_0" /> inside
-              unnormalized <Tex tex="[h_{t-1};\, x_0]" /> shrinks as <Tex tex="1/t" />. Normalizing both
-              branches (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) and adding detached
-              random warm-up directly targets both causes.
+              At the same time, the effective weight on fixed-norm stem recall <Tex tex="x_0" /> inside unnormalized <Tex tex="[h_{t-1};\, x_0]" /> shrinks as <Tex tex="1/t" />. Normalizing both branches (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) and adding detached random warm-up targets both causes directly.
             </p>
           </MathDrawerTrigger>
         </>
       }
     >
-      {/* Part 1: Sketch-Before-Reveal Accuracy Curve + Dual Calipers */}
+      {/* Top Sketch vs Reveal + Discrete Calipers */}
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-        <div style={{ fontSize: 11.6, color: PALETTE.inkSecondary }}>
+        <div style={{ fontSize: 12.2, color: PALETTE.inkSecondary }}>
           {revealed
-            ? `Real validation accuracy across all ${cnn.numVal.toLocaleString()} images. Use the calipers below to inspect any t_A → t_B mind-change window.`
-            : `Both models trained only up to T = ${trainT}. Sketch your prediction inside the amber zone (t = 9..${maxT}), then click Reveal.`}
+            ? `Real validation accuracy across all ${cnn.numVal.toLocaleString()} Imagenette images.`
+            : `Both models trained only up to pass ${trainT}. Draw your guess across the amber zone (pass 9 to ${maxT}), then click Reveal!`}
         </div>
-        <div style={{ display: 'flex', gap: 14, fontSize: 11, fontWeight: 600 }}>
+        <div style={{ display: 'flex', gap: 14, fontSize: 11.4, fontWeight: 600 }}>
           <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Looped CNN</span>
           <span><span className="legend-dot" style={{ background: PALETTE.vit }} />Looped ViT</span>
-          {stab && showStabilized && <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stabilized CNN</span>}
+          {stab && showStabilized && revealed && <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stabilized Fix</span>}
         </div>
       </div>
+
+      {revealed && sketchEnd !== null && (
+        <div
+          style={{
+            padding: '8px 12px',
+            background: PALETTE.paperTop,
+            border: `1px solid ${PALETTE.border}`,
+            borderRadius: 6,
+            fontSize: 12,
+            marginBottom: 12,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <strong>Sketch vs. reality at t = {maxT}:</strong> Your drawn guess ended near{' '}
+          <strong>{(sketchEnd * 100).toFixed(0)}%</strong>. Real Looped CNN fell to{' '}
+          <strong style={{ color: PALETTE.cnn }}>{(cnnEndAcc * 100).toFixed(1)}%</strong> (
+          {((cnnEndAcc - cnn.accuracy[7]) * 100).toFixed(1)} pts), Looped ViT fell to{' '}
+          <strong style={{ color: PALETTE.vit }}>{(vitEndAcc * 100).toFixed(1)}%</strong> (
+          {((vitEndAcc - vit.accuracy[7]) * 100).toFixed(1)} pts)
+          {stabEndAcc !== null && (
+            <>
+              , and Stabilized Fix held at{' '}
+              <strong style={{ color: PALETTE.recall }}>{(stabEndAcc * 100).toFixed(1)}%</strong> (
+              {((stabEndAcc - stab!.accuracy[7]) * 100).toFixed(1)} pts).
+            </>
+          )}
+        </div>
+      )}
 
       <div className="grid-aside" style={{ alignItems: 'start', marginBottom: 22 }}>
         <div>
@@ -176,7 +226,9 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surface, cursor: revealed ? 'default' : 'crosshair', touchAction: 'none' }}
             onPointerDown={(e) => {
               if (!revealed) {
+                markExplored('sec-extrapolation');
                 setDrawing(true);
+                e.currentTarget.setPointerCapture(e.pointerId);
                 addSketchPoint(e);
               }
             }}
@@ -184,21 +236,20 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               if (drawing && !revealed) addSketchPoint(e);
             }}
             onPointerUp={() => setDrawing(false)}
+            onPointerCancel={() => setDrawing(false)}
           >
-            {/* Extrapolation zone */}
-            <rect x={sx(trainT)} y={pad.t} width={W - pad.r - sx(trainT)} height={plotH} fill={revealed ? 'rgba(179,116,22,0.06)' : 'rgba(179,116,22,0.12)'} />
-            <line x1={sx(trainT)} y1={pad.t} x2={sx(trainT)} y2={H - pad.b} stroke={PALETTE.ochre} strokeDasharray="4 4" strokeWidth={1.3} />
-            <text x={sx(trainT) - 6} y={pad.t - 9} textAnchor="end" fontSize={10} fontWeight={600} fill="#8f5b0d" fontFamily="var(--font-mono)">
-              T_train = {trainT}
+            <rect x={sx(trainT)} y={pad.t} width={W - pad.r - sx(trainT)} height={plotH} fill={revealed ? 'rgba(180,83,9,0.05)' : 'rgba(180,83,9,0.11)'} />
+            <line x1={sx(trainT)} y1={pad.t} x2={sx(trainT)} y2={H - pad.b} stroke={PALETTE.ochre} strokeDasharray="4 4" strokeWidth={1.4} />
+            <text x={sx(trainT) - 6} y={pad.t - 9} textAnchor="end" fontSize={10} fontWeight={600} fill={PALETTE.ochre} fontFamily="var(--font-mono)">
+              Trained to {trainT}
             </text>
-            <text x={sx(trainT) + 8} y={pad.t - 9} textAnchor="start" fontSize={10} fill="#8f5b0d" fontFamily="var(--font-mono)">
-              {revealed ? `Extrapolated (t > ${trainT})` : 'Sketch prediction here'}
+            <text x={sx(trainT) + 8} y={pad.t - 9} textAnchor="start" fontSize={10} fill={PALETTE.ochre} fontFamily="var(--font-mono)">
+              {revealed ? `Unseen depth (t > ${trainT})` : 'Draw your guess here'}
             </text>
 
-            {/* Y Grid */}
             {[0.55, 0.65, 0.75, 0.85].map((yv) => (
               <g key={yv}>
-                <line x1={pad.l} y1={sy(yv)} x2={W - pad.r} y2={sy(yv)} stroke="#e5e0d4" />
+                <line x1={pad.l} y1={sy(yv)} x2={W - pad.r} y2={sy(yv)} stroke="#e2e5ee" />
                 <text x={pad.l - 8} y={sy(yv) + 3.5} textAnchor="end" fontSize={10} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
                   {(yv * 100).toFixed(0)}%
                 </text>
@@ -210,102 +261,154 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               </text>
             ))}
             <text x={pad.l + plotW / 2} y={H - 8} textAnchor="middle" fontSize={11} fill={PALETTE.inkSecondary}>
-              Loop iteration count (t)
+              Loop pass count (t)
             </text>
 
-            {/* Caliper highlights when revealed */}
             {revealed && (
               <>
-                <rect x={sx(sA)} y={pad.t} width={Math.max(2, sx(sB) - sx(sA))} height={plotH} fill="rgba(29,78,137,0.06)" />
+                <rect x={sx(sA)} y={pad.t} width={Math.max(2, sx(sB) - sx(sA))} height={plotH} fill="rgba(29,78,216,0.06)" />
                 <line x1={sx(sA)} y1={pad.t} x2={sx(sA)} y2={H - pad.b} stroke={PALETTE.ink} strokeWidth={1.3} strokeDasharray="2 2" />
                 <line x1={sx(sB)} y1={pad.t} x2={sx(sB)} y2={H - pad.b} stroke={PALETTE.ink} strokeWidth={1.3} strokeDasharray="2 2" />
               </>
             )}
 
-            {/* User Sketch Line */}
             {sketchPts.length > 1 && (
               <path
                 d={sketchPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')}
                 fill="none"
-                stroke="#8f5b0d"
-                strokeWidth={2}
+                stroke={PALETTE.ochre}
+                strokeWidth={2.2}
                 strokeDasharray="5 4"
               />
             )}
 
-            {/* Real Curves (clipped at T_train until revealed!) */}
-            <path d={linePath(cnn.accuracy, revealed ? cnn.accuracy.length : trainT)} fill="none" stroke={PALETTE.cnn} strokeWidth={2.5} />
-            <path d={linePath(vit.accuracy, revealed ? vit.accuracy.length : trainT)} fill="none" stroke={PALETTE.vit} strokeWidth={2.5} />
+            <path d={linePath(cnn.accuracy, revealed ? cnn.accuracy.length : trainT)} fill="none" stroke={PALETTE.cnn} strokeWidth={2.6} />
+            <path d={linePath(vit.accuracy, revealed ? vit.accuracy.length : trainT)} fill="none" stroke={PALETTE.vit} strokeWidth={2.6} />
             {stab && showStabilized && revealed && (
-              <path d={linePath(stab.accuracy)} fill="none" stroke={PALETTE.recall} strokeWidth={2.5} strokeDasharray="6 3" />
+              <path d={linePath(stab.accuracy)} fill="none" stroke={PALETTE.recall} strokeWidth={2.6} strokeDasharray="6 3" />
             )}
 
-            {!revealed && (
-              <text x={(sx(trainT) + W - pad.r) / 2} y={pad.t + plotH / 2} textAnchor="middle" fontSize={12} fill="#8f5b0d" opacity={0.8}>
-                Click &amp; drag here to sketch your guess
+            {!revealed && sketchPts.length <= 1 && (
+              <text x={(sx(trainT) + W - pad.r) / 2} y={pad.t + plotH / 2} textAnchor="middle" fontSize={12.5} fontWeight={500} fill={PALETTE.ochre} opacity={0.85}>
+                Click &amp; drag across this zone to sketch your prediction
               </text>
             )}
           </svg>
         </div>
 
-        {/* Caliper Transition Panel */}
+        {/* Right: Memory Tug-of-War Meter + Discrete Caliper Mind-Change */}
         <div className="panel-rule-left">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Caliper Mind-Change Flow</span>
+            <span style={{ fontSize: 12.2, fontWeight: 600 }}>Memory Tug-of-War</span>
             <div className="seg-group">
               <button type="button" className={`seg-btn ${transModel === 'iso_cnn_looped_1x8' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('iso_cnn_looped_1x8')}>CNN</button>
               <button type="button" className={`seg-btn vit ${transModel === 'vit_looped' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('vit_looped')}>ViT</button>
               {stab && <button type="button" className={`seg-btn viridian ${transModel === 'stabilized' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('stabilized')}>Fix</button>}
             </div>
           </div>
-          <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span>From t_A = <strong>{sA}</strong></span>
-            <input type="range" min={1} max={maxT - 1} value={calA} onChange={(e) => { setRevealed(true); setCalA(Number(e.target.value)); }} style={{ width: 120 }} />
+
+          <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 8 }}>
+            <span>Inspect pass <strong>t = {tugStep}</strong></span>
+            <input type="range" min={1} max={maxT} value={tugStep} onChange={(e) => { markExplored('sec-extrapolation'); setTugStep(Number(e.target.value)); }} style={{ width: 125 }} />
           </label>
-          <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 12 }}>
-            <span>To t_B = <strong>{sB}</strong></span>
-            <input type="range" min={2} max={maxT} value={calB} onChange={(e) => { setRevealed(true); setCalB(Number(e.target.value)); }} style={{ width: 120 }} />
+
+          <div style={{ marginBottom: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+              <span style={{ color: PALETTE.inkSecondary }}>State norm ‖hₜ‖₂</span>
+              <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: transModel === 'stabilized' ? PALETTE.recall : PALETTE.cnn }}>{tugCurNorm.toFixed(0)}</strong>
+            </div>
+            <div className="prob-track" style={{ height: 8 }}>
+              <div className="prob-fill" style={{ width: `${Math.min(100, (tugCurNorm / tugMaxNorm) * 100)}%`, background: transModel === 'stabilized' ? PALETTE.recall : transModel === 'vit_looped' ? PALETTE.vit : PALETTE.cnn }} />
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: `1px solid ${PALETTE.border}` }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+              <span style={{ color: PALETTE.inkSecondary }}>Effective x₀ anchor share</span>
+              <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: tugCurShare < 0.2 ? PALETTE.danger : PALETTE.recall }}>
+                {(tugCurShare * 100).toFixed(1)}%
+              </strong>
+            </div>
+            <div className="prob-track" style={{ height: 8 }}>
+              <div className="prob-fill" style={{ width: `${Math.min(100, tugCurShare * 100)}%`, background: tugCurShare < 0.2 ? PALETTE.danger : PALETTE.recall }} />
+            </div>
+          </div>
+
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Mind-Change Calipers</div>
+          <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 5 }}>
+            <span>From t = <strong>{sA}</strong></span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0, calSteps.length - 2)}
+              step={1}
+              value={safeIdxA}
+              onChange={(e) => {
+                setRevealed(true);
+                const na = Number(e.target.value);
+                setCalIdxA(na);
+                if (calIdxB <= na) setCalIdxB(Math.min(calSteps.length - 1, na + 1));
+              }}
+              style={{ width: 125 }}
+            />
+          </label>
+          <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 10 }}>
+            <span>To t = <strong>{sB}</strong></span>
+            <input
+              type="range"
+              min={1}
+              max={Math.max(1, calSteps.length - 1)}
+              step={1}
+              value={safeIdxB}
+              onChange={(e) => {
+                setRevealed(true);
+                const nb = Number(e.target.value);
+                setCalIdxB(nb);
+                if (calIdxA >= nb) setCalIdxA(Math.max(0, nb - 1));
+              }}
+              style={{ width: 125 }}
+            />
           </label>
 
           {revealed && trans ? (
             <div style={{ fontVariantNumeric: 'tabular-nums' }}>
-              <div style={{ display: 'flex', height: 16, border: `1px solid ${PALETTE.borderStrong}`, marginBottom: 10 }}>
+              <div style={{ display: 'flex', height: 12, borderRadius: 3, overflow: 'hidden', border: `1px solid ${PALETTE.borderStrong}`, marginBottom: 8 }}>
                 {[
                   { v: trans.stayedRight, c: PALETTE.recall },
                   { v: trans.wrongToRight, c: PALETTE.cnn },
                   { v: trans.rightToWrong, c: PALETTE.vit },
-                  { v: trans.stayedWrong, c: '#d4cfc2' },
+                  { v: trans.stayedWrong, c: '#cbd5e1' },
                 ].map((s, i) => (
                   <div key={i} style={{ width: `${(s.v / Math.max(activeSweep?.numVal ?? 1, 1)) * 100}%`, background: s.c }} />
                 ))}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', fontSize: 11.4 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 10px', fontSize: 11.4 }}>
                 <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Fixed: <strong>+{trans.wrongToRight}</strong></span>
                 <span><span className="legend-dot" style={{ background: PALETTE.vit }} />Broken: <strong>−{trans.rightToWrong}</strong></span>
                 <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stayed ✓: <strong>{trans.stayedRight}</strong></span>
-                <span><span className="legend-dot" style={{ background: '#d4cfc2' }} />Stayed ✗: <strong>{trans.stayedWrong}</strong></span>
+                <span><span className="legend-dot" style={{ background: '#cbd5e1' }} />Stayed ✗: <strong>{trans.stayedWrong}</strong></span>
               </div>
             </div>
           ) : (
-            <div style={{ fontSize: 11.6, color: PALETTE.inkMuted }}>
-              Reveal the curve to inspect exact fixed vs. broken image counts between any two steps.
+            <div style={{ fontSize: 11.4, color: PALETTE.inkMuted }}>
+              Reveal the curve to see exact fixed vs. broken image counts across any two steps.
             </div>
           )}
         </div>
       </div>
 
-      {/* Part 2: The Fixed-Point Illusion X-Ray */}
+      {/* X-Ray Diagnostic Charts + Cross-Linked CKA */}
       <div style={{ borderTop: `1px solid ${PALETTE.borderStrong}`, paddingTop: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600 }}>
-            Dynamical Systems X-Ray: Convergence Illusion vs. Linear Ray Drift
+          <div style={{ fontSize: 13.2, fontWeight: 600 }}>
+            Forensic X-Ray: Why Relative Plots Fool You
           </div>
           <div className="seg-group">
             <button type="button" className={`seg-btn ${xray === 'illusion' ? 'active' : ''}`} onClick={() => setXray('illusion')}>
-              What Looks Like Convergence (‖Δh‖/‖h‖)
+              Relative Ratio (‖Δh‖/‖h‖)
             </button>
             <button type="button" className={`seg-btn vit ${xray === 'reality' ? 'active' : ''}`} onClick={() => setXray('reality')}>
-              What Actually Happens (‖h‖, ‖Δh‖, x₀%)
+              Raw Growth &amp; x₀ Share
             </button>
           </div>
         </div>
@@ -313,19 +416,24 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
         <div className="grid-aside" style={{ alignItems: 'start' }}>
           <div>
             {xray === 'illusion' ? (
-              <svg viewBox="0 0 560 200" style={{ width: '100%', height: 'auto', display: 'block' }}>
-                {[0, 0.25, 0.5].map((yv) => {
-                  const y = 22 + (1 - yv / 0.55) * 145;
+              <svg viewBox="0 0 560 205" style={{ width: '100%', height: 'auto', display: 'block' }}>
+                {[0, 0.25, 0.5, 0.7].filter((v) => v <= maxRel).map((yv) => {
+                  const y = 20 + (1 - yv / maxRel) * 145;
                   return (
                     <g key={yv}>
-                      <line x1={48} y1={y} x2={540} y2={y} stroke="#e5e0d4" />
+                      <line x1={48} y1={y} x2={540} y2={y} stroke="#e2e5ee" />
                       <text x={42} y={y + 3} textAnchor="end" fontSize={10} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">{yv.toFixed(2)}</text>
                     </g>
                   );
                 })}
+                {[1, 8, 16, 24].filter((t) => t <= maxT).map((t) => (
+                  <text key={t} x={48 + ((t - 1) / Math.max(maxT - 1, 1)) * 492} y={180} textAnchor="middle" fontSize={9.6} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                    t={t}
+                  </text>
+                ))}
                 {cnnRel && (
                   <path
-                    d={cnnRel.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(48 + (i / Math.max(cnnRel.length - 1, 1)) * 492).toFixed(1)} ${(22 + (1 - Math.min(0.55, v) / 0.55) * 145).toFixed(1)}`).join(' ')}
+                    d={cnnRel.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(48 + (i / Math.max(cnnRel.length - 1, 1)) * 492).toFixed(1)} ${(20 + (1 - Math.min(maxRel, v) / maxRel) * 145).toFixed(1)}`).join(' ')}
                     fill="none"
                     stroke={PALETTE.cnn}
                     strokeWidth={2.4}
@@ -333,7 +441,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 )}
                 {vitRel && (
                   <path
-                    d={vitRel.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(48 + (i / Math.max(vitRel.length - 1, 1)) * 492).toFixed(1)} ${(22 + (1 - Math.min(0.55, v) / 0.55) * 145).toFixed(1)}`).join(' ')}
+                    d={vitRel.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(48 + (i / Math.max(vitRel.length - 1, 1)) * 492).toFixed(1)} ${(20 + (1 - Math.min(maxRel, v) / maxRel) * 145).toFixed(1)}`).join(' ')}
                     fill="none"
                     stroke={PALETTE.vit}
                     strokeWidth={2.4}
@@ -342,102 +450,120 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 {hoverCka && [hoverCka[0], hoverCka[1]].map((hi, k) => (
                   <line
                     key={k}
-                    x1={48 + (hi / 15) * 492}
-                    y1={22}
-                    x2={48 + (hi / 15) * 492}
-                    y2={167}
+                    x1={48 + (hi / Math.max(maxT - 1, 1)) * 492}
+                    y1={20}
+                    x2={48 + (hi / Math.max(maxT - 1, 1)) * 492}
+                    y2={165}
                     stroke={PALETTE.ink}
                     strokeDasharray="3 3"
-                    strokeWidth={1.1}
+                    strokeWidth={1.2}
                   />
                 ))}
-                <text x={294} y={190} textAnchor="middle" fontSize={10.5} fill={PALETTE.inkSecondary}>
-                  Relative residual ‖hₜ − hₜ₋₁‖₂ / ‖hₜ‖₂ decays as 1/t even while states diverge
+                <text x={294} y={196} textAnchor="middle" fontSize={10.2} fill={PALETTE.inkSecondary}>
+                  Ratio ‖Δhₜ‖₂ / ‖hₜ‖₂ drops toward 0 like 1/t even while accuracy falls
                 </text>
               </svg>
             ) : (
               <div className="grid-2" style={{ gap: 16 }}>
-                {/* Norm Growth & Flat Delta */}
-                <svg viewBox="0 0 320 190" style={{ width: '100%', height: 'auto', display: 'block' }}>
+                {/* Raw State Growth: CNN, ViT, Stabilized */}
+                <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <text x={160} y={13} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={PALETTE.ink}>
-                    Linear State Growth ‖hₜ‖₂ vs. Flat ‖Δhₜ‖₂
+                    State Norm ‖hₜ‖₂ Growth (all models)
                   </text>
-                  {cnnNorms && cnnDelta && (() => {
-                    const maxV = Math.max(...cnnNorms, 10) * 1.1;
+                  {cnnNorms && (() => {
+                    const allMax = Math.max(
+                      ...cnnNorms,
+                      ...(vitNorms ?? [0]),
+                      ...(stabNorms ?? [0]),
+                      10
+                    ) * 1.08;
                     const len = cnnNorms.length;
-                    const px = (i: number) => 42 + (i / Math.max(len - 1, 1)) * 265;
-                    const py = (v: number) => 28 + (1 - v / maxV) * 132;
+                    const px = (i: number) => 44 + (i / Math.max(len - 1, 1)) * 262;
+                    const py = (v: number) => 26 + (1 - v / allMax) * 132;
                     return (
                       <>
                         {[0, 0.5, 1].map((u) => (
                           <g key={u}>
-                            <line x1={42} y1={py(u * maxV)} x2={307} y2={py(u * maxV)} stroke="#e5e0d4" />
-                            <text x={37} y={py(u * maxV) + 3} textAnchor="end" fontSize={9} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
-                              {(u * maxV).toFixed(0)}
+                            <line x1={44} y1={py(u * allMax)} x2={306} y2={py(u * allMax)} stroke="#e2e5ee" />
+                            <text x={39} y={py(u * allMax) + 3} textAnchor="end" fontSize={9} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                              {(u * allMax).toFixed(0)}
                             </text>
                           </g>
                         ))}
+                        {[1, 8, 16, 24].filter((t) => t <= maxT).map((t) => (
+                          <text key={t} x={px(t - 1)} y={174} textAnchor="middle" fontSize={9} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                            {t}
+                          </text>
+                        ))}
                         <path d={cnnNorms.map((v, i) => `${i === 0 ? 'M' : 'L'} ${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.cnn} strokeWidth={2.2} />
-                        <path d={cnnDelta.map((v, i) => `${i === 0 ? 'M' : 'L'} ${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.ochre} strokeWidth={2.2} />
-                        <text x={px(len - 1)} y={py(cnnNorms[len - 1]) - 5} textAnchor="end" fontSize={9.2} fill={PALETTE.cnn} fontFamily="var(--font-mono)">‖hₜ‖₂</text>
-                        <text x={px(len - 1)} y={py(cnnDelta[len - 1]) - 5} textAnchor="end" fontSize={9.2} fill={PALETTE.ochre} fontFamily="var(--font-mono)">‖Δhₜ‖₂</text>
+                        {vitNorms && (
+                          <path d={vitNorms.map((v, i) => `${i === 0 ? 'M' : 'L'} ${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.vit} strokeWidth={2.2} />
+                        )}
+                        {stabNorms && (
+                          <path d={stabNorms.map((v, i) => `${i === 0 ? 'M' : 'L'} ${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.recall} strokeWidth={2.2} strokeDasharray="5 3" />
+                        )}
+                        {cnnDelta && (
+                          <path d={cnnDelta.map((v, i) => `${i === 0 ? 'M' : 'L'} ${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.ochre} strokeWidth={1.6} strokeDasharray="2 2" />
+                        )}
+                        {hoverCka && [hoverCka[0], hoverCka[1]].map((hi, k) => (
+                          <line key={k} x1={px(hi)} y1={26} x2={px(hi)} y2={158} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1.1} />
+                        ))}
                       </>
                     );
                   })()}
-                  <text x={174} y={182} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkSecondary}>Loop step (t)</text>
+                  <text x={175} y={196} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkSecondary}>
+                    Red: ViT · Blue: CNN · Green: Fix · Gold: flat CNN Δ
+                  </text>
                 </svg>
 
-                {/* Effective x0 Recall Share Drowning */}
-                <svg viewBox="0 0 320 190" style={{ width: '100%', height: 'auto', display: 'block' }}>
+                {/* Effective x0 Recall Share: CNN, ViT, Stabilized */}
+                <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <text x={160} y={13} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={PALETTE.ink}>
-                    Effective x₀ Recall Share Over Time
+                    Effective x₀ Anchor Share (%)
                   </text>
                   {[0, 0.25, 0.5, 0.75].map((u) => {
-                    const y = 28 + (1 - u / 0.75) * 132;
+                    const y = 26 + (1 - u / 0.75) * 132;
                     return (
                       <g key={u}>
-                        <line x1={42} y1={y} x2={307} y2={y} stroke="#e5e0d4" />
-                        <text x={37} y={y + 3} textAnchor="end" fontSize={9} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                        <line x1={44} y1={y} x2={306} y2={y} stroke="#e2e5ee" />
+                        <text x={39} y={y + 3} textAnchor="end" fontSize={9} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
                           {(u * 100).toFixed(0)}%
                         </text>
                       </g>
                     );
                   })}
-                  {cnnEffX0 ? (
-                    <path
-                      d={cnnEffX0.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(42 + (i / Math.max(cnnEffX0.length - 1, 1)) * 265).toFixed(1)} ${(28 + (1 - v / 0.75) * 132).toFixed(1)}`).join(' ')}
-                      fill="none"
-                      stroke={PALETTE.vit}
-                      strokeWidth={2.2}
-                    />
-                  ) : (
-                    <text x={174} y={96} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkMuted}>Pending v2 telemetry</text>
+                  {[1, 8, 16, 24].filter((t) => t <= maxT).map((t) => (
+                    <text key={t} x={44 + ((t - 1) / Math.max(maxT - 1, 1)) * 262} y={174} textAnchor="middle" fontSize={9} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
+                      {t}
+                    </text>
+                  ))}
+                  {cnnEffX0 && (
+                    <path d={cnnEffX0.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(44 + (i / Math.max(cnnEffX0.length - 1, 1)) * 262).toFixed(1)} ${(26 + (1 - v / 0.75) * 132).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.cnn} strokeWidth={2.2} />
+                  )}
+                  {vitEffX0 && (
+                    <path d={vitEffX0.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(44 + (i / Math.max(vitEffX0.length - 1, 1)) * 262).toFixed(1)} ${(26 + (1 - v / 0.75) * 132).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.vit} strokeWidth={2.2} />
                   )}
                   {stabEffX0 && (
-                    <path
-                      d={stabEffX0.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(42 + (i / Math.max(stabEffX0.length - 1, 1)) * 265).toFixed(1)} ${(28 + (1 - v / 0.75) * 132).toFixed(1)}`).join(' ')}
-                      fill="none"
-                      stroke={PALETTE.recall}
-                      strokeWidth={2.2}
-                      strokeDasharray="5 3"
-                    />
+                    <path d={stabEffX0.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(44 + (i / Math.max(stabEffX0.length - 1, 1)) * 262).toFixed(1)} ${(26 + (1 - v / 0.75) * 132).toFixed(1)}`).join(' ')} fill="none" stroke={PALETTE.recall} strokeWidth={2.2} strokeDasharray="5 3" />
                   )}
-                  <text x={174} y={182} textAnchor="middle" fontSize={9.5} fill={PALETTE.inkSecondary}>
-                    Red: unnormalized [h, x₀] · Green: pre-norm [LN(h), LN(x₀)]
+                  {hoverCka && [hoverCka[0], hoverCka[1]].map((hi, k) => (
+                    <line key={k} x1={44 + (hi / Math.max(maxT - 1, 1)) * 262} y1={26} x2={44 + (hi / Math.max(maxT - 1, 1)) * 262} y2={158} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1.1} />
+                  ))}
+                  <text x={175} y={196} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkSecondary}>
+                    Pre-norm recall locks x₀ near 46.3% across all 24 passes
                   </text>
                 </svg>
               </div>
             )}
           </div>
 
-          {/* Cross-linked Linear CKA Matrix */}
           <div className="panel-rule-left">
-            <div style={{ fontSize: 11.4, fontWeight: 600, marginBottom: 4 }}>
-              Linear CKA Matrix (hover to link tᵢ, tⱼ)
+            <div style={{ fontSize: 11.8, fontWeight: 600, marginBottom: 5 }}>
+              Linear CKA Similarity (hover cells)
             </div>
-            {cka.length > 0 ? (
+            {cka.length > 0 && (
               <div
-                style={{ display: 'grid', gridTemplateColumns: `repeat(${cka.length}, 1fr)`, gap: 1, maxWidth: 200 }}
+                style={{ display: 'grid', gridTemplateColumns: `repeat(${cka.length}, 1fr)`, gap: 1, maxWidth: 196 }}
                 onMouseLeave={() => setHoverCka(null)}
               >
                 {cka.flatMap((row, i) =>
@@ -445,24 +571,33 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                     <div
                       key={`${i}-${j}`}
                       onMouseEnter={() => setHoverCka([i, j])}
-                      style={{
-                        aspectRatio: '1/1',
-                        background: `rgba(29,78,137,${Math.max(0.06, val)})`,
-                      }}
+                      style={{ aspectRatio: '1/1', background: `rgba(29,78,216,${Math.max(0.06, val)})` }}
                       title={`CKA(t=${i + 1}, t=${j + 1}) = ${val.toFixed(3)}`}
                     />
                   ))
                 )}
               </div>
-            ) : null}
+            )}
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
               {hoverCka
                 ? `CKA(t=${hoverCka[0] + 1}, t=${hoverCka[1] + 1}) = ${cka[hoverCka[0]]?.[hoverCka[1]]?.toFixed(3)}`
-                : 'Hover any cell to compare two steps'}
+                : 'Hover any cell to project tᵢ and tⱼ onto the X-ray plots'}
             </div>
           </div>
         </div>
       </div>
+
+      <LiveTakeaway tone={transModel === 'stabilized' ? 'viridian' : 'ochre'}>
+        {transModel === 'stabilized' ? (
+          <>
+            With <strong>pre-normalized recall + detached warm-up</strong>, the effective <code>x₀</code> share stays pinned near <strong>46.3%</strong> all the way to pass 24, shrinking the extrapolation drop from <strong>−12.1 pts</strong> to just <strong>−1.8 pts</strong>.
+          </>
+        ) : (
+          <>
+            Drag the <strong>Inspect pass</strong> slider from 1 to 24 above: the growing state vector <code>hₜ</code> pushes the fixed-size photo anchor <code>x₀</code> down to <strong>{(tugCurShare * 100).toFixed(1)}%</strong>. Flip the toggle to <strong>Fix</strong> to see pre-normalization hold it steady.
+          </>
+        )}
+      </LiveTakeaway>
     </EditorialStage>
   );
 };

@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as ort from 'onnxruntime-web';
 import { Eraser, Flag, Play, RefreshCw, Zap } from 'lucide-react';
 import { Act2MazesData } from '../types/data';
-import { EditorialStage } from './EditorialChrome';
+import { useExplainer } from '../context/ExplainerContext';
+import { EditorialStage, GuidedMissions, LiveTakeaway } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
 import { bfsShortestPath, generateMazeJS, MazeState } from '../utils/mazeGen';
 
@@ -10,22 +11,31 @@ interface Props {
   data: Act2MazesData | null;
 }
 
+interface MazeRunParams {
+  maze: MazeState;
+  maxT: number;
+  corruptAt: number;
+  cutXAt: number;
+}
+
 export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
+  const { markExplored } = useExplainer();
   const [size, setSize] = useState<number>(17);
   const [maze, setMaze] = useState<MazeState>(() => generateMazeJS(17));
   const [tool, setTool] = useState<'wall' | 'erase' | 'start' | 'goal'>('wall');
   const [maxT, setMaxT] = useState<number>(40);
-  const [corruptAt, setCorruptAt] = useState<number>(0); // 0 = off, 15 = inject Gaussian noise into h_t
-  const [cutXAt, setCutXAt] = useState<number>(0);       // 0 = off, 12 = zero out x0 recall
+  const [corruptAt, setCorruptAt] = useState<number>(0);
+  const [cutXAt, setCutXAt] = useState<number>(0);
   const [viewT, setViewT] = useState<number>(40);
   const [overlay, setOverlay] = useState<'probs' | 'delta'>('probs');
   const [ortStatus, setOrtStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [running, setRunning] = useState(false);
+  const [isRunning, setIsRunning] = useState(false);
   const [painting, setPainting] = useState(false);
   const [loopProbs, setLoopProbs] = useState<number[][][]>([]);
   const [loopDeltas, setLoopDeltas] = useState<number[]>([]);
   const [normProb, setNormProb] = useState<number[][] | null>(null);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
+  const [activeMission, setActiveMission] = useState<string | undefined>(undefined);
 
   const sessRef = useRef<{
     stem: ort.InferenceSession;
@@ -37,6 +47,10 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
   const canvasNormRef = useRef<HTMLCanvasElement | null>(null);
   const mazeRef = useRef<MazeState>(maze);
   mazeRef.current = maze;
+
+  // Ref-based run queue so slider drags or rapid toggles never drop updates
+  const runningRef = useRef(false);
+  const pendingRef = useRef<MazeRunParams | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -67,90 +81,98 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
 
   const solveLive = async (m = mazeRef.current, tBudget = maxT, cStep = corruptAt, kStep = cutXAt) => {
     const sess = sessRef.current;
-    if (!sess || running) return;
-    setRunning(true);
+    if (!sess) return;
+    if (runningRef.current) {
+      pendingRef.current = { maze: m, maxT: tBudget, corruptAt: cStep, cutXAt: kStep };
+      return;
+    }
+    runningRef.current = true;
+    setIsRunning(true);
+    let nextParams: MazeRunParams | null = { maze: m, maxT: tBudget, corruptAt: cStep, cutXAt: kStep };
     try {
-      const H = m.size;
-      const W = m.size;
-      const plane = H * W;
-      const xArr = new Float32Array(3 * plane);
-      const zeroArr = new Float32Array(3 * plane);
-      for (let i = 0; i < plane; i++) {
-        xArr[i] = m.open[i];
-      }
-      xArr[plane + m.start[0] * W + m.start[1]] = 1.0;
-      xArr[2 * plane + m.goal[0] * W + m.goal[1]] = 1.0;
-      const xTensor = new ort.Tensor('float32', xArr, [1, 3, H, W]);
-      const xZero = new ort.Tensor('float32', zeroArr, [1, 3, H, W]);
+      while (nextParams) {
+        const p = nextParams;
+        pendingRef.current = null;
+        const H = p.maze.size;
+        const W = p.maze.size;
+        const plane = H * W;
+        const xArr = new Float32Array(3 * plane);
+        const zeroArr = new Float32Array(3 * plane);
+        for (let i = 0; i < plane; i++) xArr[i] = p.maze.open[i];
+        xArr[plane + p.maze.start[0] * W + p.maze.start[1]] = 1.0;
+        xArr[2 * plane + p.maze.goal[0] * W + p.maze.goal[1]] = 1.0;
+        const xTensor = new ort.Tensor('float32', xArr, [1, 3, H, W]);
+        const xZero = new ort.Tensor('float32', zeroArr, [1, 3, H, W]);
 
-      const t0 = performance.now();
-      const stemOut = await sess.stem.run({ x: xTensor });
-      let h = stemOut.h;
-      const probsSeq: number[][][] = [];
-      const deltas: number[] = [];
+        const t0 = performance.now();
+        const stemOut = await sess.stem.run({ x: xTensor });
+        let h = stemOut.h;
+        const probsSeq: number[][][] = [];
+        const deltas: number[] = [];
 
-      for (let t = 1; t <= tBudget; t++) {
-        const prev = h.data as Float32Array;
-        let hIn = h;
-        if (cStep > 0 && t === cStep) {
-          const noisy = new Float32Array(prev.length);
-          for (let i = 0; i < prev.length; i++) {
-            const u = Math.max(1e-6, Math.random());
-            const v = Math.random();
-            noisy[i] = prev[i] + 2.2 * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        for (let t = 1; t <= p.maxT; t++) {
+          const prev = h.data as Float32Array;
+          let hIn = h;
+          if (p.corruptAt > 0 && t === p.corruptAt) {
+            const noisy = new Float32Array(prev.length);
+            for (let i = 0; i < prev.length; i++) {
+              const u = Math.max(1e-6, Math.random());
+              const v = Math.random();
+              noisy[i] = prev[i] + 2.2 * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+            }
+            hIn = new ort.Tensor('float32', noisy, h.dims as number[]);
           }
-          hIn = new ort.Tensor('float32', noisy, h.dims as number[]);
-        }
-        const xFeed = kStep > 0 && t >= kStep ? xZero : xTensor;
-        const stepOut = await sess.step.run({ h: hIn, x: xFeed });
-        h = stepOut.h_next;
-        const cur = h.data as Float32Array;
-        let diffSq = 0;
-        let curSq = 0;
-        for (let i = 0; i < cur.length; i++) {
-          diffSq += (cur[i] - prev[i]) ** 2;
-          curSq += cur[i] ** 2;
-        }
-        deltas.push(Math.sqrt(diffSq) / Math.max(Math.sqrt(curSq), 1e-6));
+          const xFeed = p.cutXAt > 0 && t >= p.cutXAt ? xZero : xTensor;
+          const stepOut = await sess.step.run({ h: hIn, x: xFeed });
+          h = stepOut.h_next;
+          const cur = h.data as Float32Array;
+          let diffSq = 0;
+          let curSq = 0;
+          for (let i = 0; i < cur.length; i++) {
+            diffSq += (cur[i] - prev[i]) ** 2;
+            curSq += cur[i] ** 2;
+          }
+          deltas.push(Math.sqrt(diffSq) / Math.max(Math.sqrt(curSq), 1e-6));
 
-        const headOut = await sess.head.run({ h });
-        const logits = headOut.logits.data as Float32Array;
-        const grid: number[][] = [];
+          const headOut = await sess.head.run({ h });
+          const logits = headOut.logits.data as Float32Array;
+          const grid: number[][] = [];
+          for (let r = 0; r < H; r++) {
+            const row: number[] = [];
+            for (let c = 0; c < W; c++) {
+              row.push(1 / (1 + Math.exp(-(logits[plane + r * W + c] - logits[r * W + c]))));
+            }
+            grid.push(row);
+          }
+          probsSeq.push(grid);
+        }
+
+        const normOut = await sess.normal.run({ x: xTensor });
+        const nLog = normOut.logits.data as Float32Array;
+        const nGrid: number[][] = [];
         for (let r = 0; r < H; r++) {
           const row: number[] = [];
           for (let c = 0; c < W; c++) {
-            row.push(1 / (1 + Math.exp(-(logits[plane + r * W + c] - logits[r * W + c]))));
+            row.push(1 / (1 + Math.exp(-(nLog[plane + r * W + c] - nLog[r * W + c]))));
           }
-          grid.push(row);
+          nGrid.push(row);
         }
-        probsSeq.push(grid);
-      }
 
-      const normOut = await sess.normal.run({ x: xTensor });
-      const nLog = normOut.logits.data as Float32Array;
-      const nGrid: number[][] = [];
-      for (let r = 0; r < H; r++) {
-        const row: number[] = [];
-        for (let c = 0; c < W; c++) {
-          row.push(1 / (1 + Math.exp(-(nLog[plane + r * W + c] - nLog[r * W + c]))));
-        }
-        nGrid.push(row);
+        setLoopProbs(probsSeq);
+        setLoopDeltas(deltas);
+        setNormProb(nGrid);
+        setViewT(p.maxT);
+        setElapsedMs(performance.now() - t0);
+        nextParams = pendingRef.current;
       }
-
-      setLoopProbs(probsSeq);
-      setLoopDeltas(deltas);
-      setNormProb(nGrid);
-      setViewT(tBudget);
-      setElapsedMs(performance.now() - t0);
     } finally {
-      setRunning(false);
+      runningRef.current = false;
+      setIsRunning(false);
     }
   };
 
   useEffect(() => {
-    if (ortStatus === 'ready') {
-      solveLive(mazeRef.current, maxT, corruptAt, cutXAt);
-    }
+    if (ortStatus === 'ready') solveLive(mazeRef.current, maxT, corruptAt, cutXAt);
   }, [ortStatus, corruptAt, cutXAt, maxT]);
 
   const paintMaze = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -162,17 +184,10 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
       let start = prev.start;
       let goal = prev.goal;
       const idx = row * prev.size + col;
-      if (tool === 'wall' && !(row === start[0] && col === start[1]) && !(row === goal[0] && col === goal[1])) {
-        open[idx] = 0;
-      } else if (tool === 'erase') {
-        open[idx] = 1;
-      } else if (tool === 'start') {
-        open[idx] = 1;
-        start = [row, col];
-      } else if (tool === 'goal') {
-        open[idx] = 1;
-        goal = [row, col];
-      }
+      if (tool === 'wall' && !(row === start[0] && col === start[1]) && !(row === goal[0] && col === goal[1])) open[idx] = 0;
+      else if (tool === 'erase') open[idx] = 1;
+      else if (tool === 'start') { open[idx] = 1; start = [row, col]; }
+      else if (tool === 'goal') { open[idx] = 1; goal = [row, col]; }
       const sol = bfsShortestPath(prev.size, open, start, goal);
       const updated = { ...prev, open, start, goal, solution: sol.pathMask, pathLen: sol.pathLen };
       mazeRef.current = updated;
@@ -199,19 +214,19 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     for (let r = 0; r < maze.size; r++) {
       for (let c = 0; c < maze.size; c++) {
         const isOpen = maze.open[r * maze.size + c] === 1;
-        ctx.fillStyle = isOpen ? '#faf8f3' : '#26272e';
+        ctx.fillStyle = isOpen ? '#f8fafc' : '#1e293b';
         ctx.fillRect(c * cell, r * cell, cell + 0.3, cell + 0.3);
         if (isOpen && probs) {
           if (useDelta && prevProbs) {
             const d = Math.min(1, Math.abs(probs[r][c] - prevProbs[r][c]) * 3.5);
             if (d > 0.05) {
-              ctx.fillStyle = `rgba(179,116,22,${d * 0.9})`;
+              ctx.fillStyle = `rgba(180,83,9,${d * 0.9})`;
               ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
             }
           } else {
             const p = probs[r][c];
             if (p > 0.12) {
-              ctx.fillStyle = accent === PALETTE.cnn ? `rgba(29,78,137,${p * 0.85})` : `rgba(82,88,102,${p * 0.82})`;
+              ctx.fillStyle = accent === PALETTE.cnn ? `rgba(29,78,216,${p * 0.85})` : `rgba(71,85,105,${p * 0.82})`;
               ctx.fillRect(c * cell + 0.5, r * cell + 0.5, cell - 1, cell - 1);
             }
           }
@@ -254,11 +269,47 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
   const mLoop = data?.models.find((m) => m.id === 'maze_cnn_looped');
   const sizes = ['9x9', '13x13', '19x19', '25x25', '31x31'];
 
+  const missions = [
+    {
+      id: 'hard21',
+      label: 'Try a harder 21×21 maze (T = 60)',
+      onClick: () => {
+        const nm = generateMazeJS(21);
+        mazeRef.current = nm;
+        setSize(21);
+        setMaze(nm);
+        setMaxT(60);
+        setCorruptAt(0);
+        setCutXAt(0);
+        setActiveMission('hard21');
+        if (ortStatus === 'ready') solveLive(nm, 60, 0, 0);
+      },
+    },
+    {
+      id: 'shock',
+      label: 'Shock memory at t = 15 (self-healing)',
+      onClick: () => {
+        setCorruptAt(15);
+        setCutXAt(0);
+        setActiveMission('shock');
+      },
+    },
+    {
+      id: 'cut',
+      label: 'Cut map wire x₀ at t = 12',
+      onClick: () => {
+        setCutXAt(12);
+        setCorruptAt(0);
+        setActiveMission('cut');
+      },
+    },
+  ];
+
   return (
     <EditorialStage
       id="fig-live-maze"
-      label="Lab 7 · Closing Case Study"
-      title="Live ONNX Maze Brain Surgery: Self-Healing Under Latent Corruption"
+      label="Lab 8"
+      title="Live ONNX 2D Maze Test: Edit Walls, Shock Memory, or Cut x₀"
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -268,6 +319,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
                 type="button"
                 className={`seg-btn ${size === s ? 'active' : ''}`}
                 onClick={() => {
+                  markExplored('sec-mazes');
                   const nm = generateMazeJS(s);
                   mazeRef.current = nm;
                   setSize(s);
@@ -283,6 +335,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
             type="button"
             className="chip-btn"
             onClick={() => {
+              markExplored('sec-mazes');
               const nm = generateMazeJS(size);
               mazeRef.current = nm;
               setMaze(nm);
@@ -295,13 +348,12 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
       }
       caption={
         <>
-          <strong>Try brain surgery live:</strong> Toggle <strong>Corrupt hₜ at t=15</strong> to
-          inject real Gaussian noise into the hidden state mid-loop and watch the 133K-param looped
-          CNN heal back onto the exact shortest path. Then toggle <strong>Cut x₀ at t=12</strong> to
-          sever raw-maze recall and watch the corridor path dissolve.
+          Both models trained only on <code>9×9</code> and <code>13×13</code> mazes. Paint walls directly on the left maze, move start/goal pins, or click the sparkline to watch the looped model propagate its shortest-path wave across unseen corridor lengths.
         </>
       }
     >
+      <GuidedMissions missions={missions} activeId={activeMission} sectionId="sec-mazes" />
+
       {mNorm && mLoop && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, paddingBottom: 14, marginBottom: 14, borderBottom: `1px solid ${PALETTE.border}` }}>
           {sizes.map((sz) => {
@@ -310,20 +362,20 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
             return (
               <div key={sz} style={{ fontVariantNumeric: 'tabular-nums' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginBottom: 3 }}>
-                  {sz} {sz === '9x9' || sz === '13x13' ? '(ID)' : '(OOD)'}
+                  {sz} {sz === '9x9' || sz === '13x13' ? '(seen)' : '(unseen)'}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.2 }}>
-                    <div style={{ flex: 1, height: 6, background: PALETTE.surfaceDeep }}>
+                    <div style={{ flex: 1, height: 6, background: PALETTE.surfaceDeep, borderRadius: 3, overflow: 'hidden' }}>
                       <div style={{ width: `${pL}%`, height: '100%', background: PALETTE.cnn }} />
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', width: 34, textAlign: 'right', color: PALETTE.cnn }}>{pL.toFixed(0)}%</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', width: 32, textAlign: 'right', color: PALETTE.cnn }}>{pL.toFixed(0)}%</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.2 }}>
-                    <div style={{ flex: 1, height: 6, background: PALETTE.surfaceDeep }}>
+                    <div style={{ flex: 1, height: 6, background: PALETTE.surfaceDeep, borderRadius: 3, overflow: 'hidden' }}>
                       <div style={{ width: `${pN}%`, height: '100%', background: PALETTE.deep }} />
                     </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', width: 34, textAlign: 'right', color: PALETTE.deep }}>{pN.toFixed(0)}%</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', width: 32, textAlign: 'right', color: PALETTE.deep }}>{pN.toFixed(0)}%</span>
                   </div>
                 </div>
               </div>
@@ -344,19 +396,25 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
           <button
             type="button"
             className={`chip-btn ${corruptAt > 0 ? 'danger-active' : ''}`}
-            onClick={() => setCorruptAt((c) => (c > 0 ? 0 : 15))}
+            onClick={() => {
+              markExplored('sec-mazes');
+              setCorruptAt((c) => (c > 0 ? 0 : 15));
+            }}
           >
-            <Zap size={11} /> Corrupt hₜ at t=15
+            <Zap size={11} /> Shock hₜ at t=15
           </button>
           <button
             type="button"
             className={`chip-btn ${cutXAt > 0 ? 'vit-active' : ''}`}
-            onClick={() => setCutXAt((c) => (c > 0 ? 0 : 12))}
+            onClick={() => {
+              markExplored('sec-mazes');
+              setCutXAt((c) => (c > 0 ? 0 : 12));
+            }}
           >
             Cut x₀ at t=12
           </button>
-          <button type="button" className="chip-btn primary" onClick={() => solveLive()} disabled={ortStatus !== 'ready' || running}>
-            <Play size={11} /> {running ? 'Solving...' : 'Solve'}
+          <button type="button" className="chip-btn primary" onClick={() => solveLive()} disabled={ortStatus !== 'ready'}>
+            <Play size={11} /> {isRunning ? 'Solving...' : 'Solve'}
           </button>
         </div>
       </div>
@@ -366,13 +424,14 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: 12 }}>
               <strong style={{ color: PALETTE.cnn }}>Looped Recall CNN (133K)</strong>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: loopWrong === 0 ? PALETTE.recall : PALETTE.danger }}>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, fontWeight: 600, color: loopWrong === 0 ? PALETTE.recall : PALETTE.danger }}>
                 {loopWrong === null ? 'editing...' : loopWrong === 0 ? 'Exact Match ✓' : `${loopWrong} cells off`}
               </span>
             </div>
             <canvas
               ref={canvasLoopRef}
               onPointerDown={(e) => {
+                markExplored('sec-mazes');
                 setPainting(true);
                 e.currentTarget.setPointerCapture(e.pointerId);
                 paintMaze(e);
@@ -384,33 +443,34 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
                 setPainting(false);
                 if (ortStatus === 'ready') solveLive(mazeRef.current, maxT, corruptAt, cutXAt);
               }}
-              style={{ width: '100%', maxWidth: 270, aspectRatio: '1/1', display: 'block', border: `1.5px solid ${PALETTE.cnn}`, cursor: 'crosshair', touchAction: 'none' }}
+              onPointerCancel={() => setPainting(false)}
+              style={{ width: '100%', maxWidth: 270, aspectRatio: '1/1', display: 'block', border: `1.5px solid ${PALETTE.cnn}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
             />
           </div>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: 12 }}>
-              <strong style={{ color: PALETTE.deep }}>Deep Normal CNN (2.28M)</strong>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: normWrong === 0 ? PALETTE.recall : PALETTE.danger }}>
+              <strong style={{ color: PALETTE.deep }}>Fixed 20-Layer CNN (2.28M)</strong>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, fontWeight: 600, color: normWrong === 0 ? PALETTE.recall : PALETTE.danger }}>
                 {normWrong === null ? 'editing...' : normWrong === 0 ? 'Exact Match ✓' : `${normWrong} cells off`}
               </span>
             </div>
             <canvas
               ref={canvasNormRef}
-              style={{ width: '100%', maxWidth: 270, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}` }}
+              style={{ width: '100%', maxWidth: 270, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6 }}
             />
           </div>
         </div>
 
         <div className="panel-rule-left">
-          <div style={{ fontSize: 11.8, fontWeight: 600, marginBottom: 6 }}>
-            Scrub Live Trajectory (t = {viewT}/{maxT})
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+            Scrub Pass Trajectory (t = {viewT}/{maxT})
           </div>
           <label className="slider-wrap" style={{ width: '100%', marginBottom: 8 }}>
             <input type="range" min={1} max={Math.max(1, loopProbs.length)} value={Math.min(viewT, Math.max(1, loopProbs.length))} onChange={(e) => setViewT(Number(e.target.value))} style={{ width: '100%' }} />
           </label>
           <svg
-            viewBox="0 0 260 96"
-            style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surfaceSubtle, border: `1px solid ${PALETTE.border}`, cursor: 'ew-resize' }}
+            viewBox="0 0 260 104"
+            style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.paperTop, border: `1px solid ${PALETTE.border}`, borderRadius: 6, cursor: 'ew-resize' }}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const frac = (e.clientX - rect.left) / rect.width;
@@ -419,31 +479,69 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
           >
             {loopDeltas.length > 0 && (() => {
               const maxD = Math.max(...loopDeltas, 0.1);
+              const xOf = (t1: number) => ((t1 - 1) / Math.max(loopDeltas.length - 1, 1)) * 246 + 7;
               const d = loopDeltas
-                .map((v, i) => `${i === 0 ? 'M' : 'L'} ${((i / Math.max(loopDeltas.length - 1, 1)) * 250 + 5).toFixed(1)} ${(86 - (v / maxD) * 74).toFixed(1)}`)
+                .map((v, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i + 1).toFixed(1)} ${(90 - (v / maxD) * 70).toFixed(1)}`)
                 .join(' ');
-              const cx = ((Math.min(viewT, loopDeltas.length) - 1) / Math.max(loopDeltas.length - 1, 1)) * 250 + 5;
+              const cx = xOf(Math.min(viewT, loopDeltas.length));
               return (
                 <>
-                  <path d={d} fill="none" stroke={corruptAt > 0 ? PALETTE.danger : PALETTE.cnn} strokeWidth={1.8} />
-                  <line x1={cx} y1={4} x2={cx} y2={92} stroke={PALETTE.ink} strokeDasharray="3 2" />
+                  {corruptAt > 0 && corruptAt <= loopDeltas.length && (
+                    <g>
+                      <line x1={xOf(corruptAt)} y1={14} x2={xOf(corruptAt)} y2={96} stroke={PALETTE.danger} strokeDasharray="3 2" strokeWidth={1.3} />
+                      <text x={Math.min(200, xOf(corruptAt) + 3)} y={11} fontSize={8.6} fontWeight={600} fill={PALETTE.danger} fontFamily="var(--font-mono)">
+                        Shock t={corruptAt}
+                      </text>
+                    </g>
+                  )}
+                  {cutXAt > 0 && cutXAt <= loopDeltas.length && (
+                    <g>
+                      <line x1={xOf(cutXAt)} y1={14} x2={xOf(cutXAt)} y2={96} stroke={PALETTE.ochre} strokeDasharray="3 2" strokeWidth={1.3} />
+                      <text x={Math.min(200, xOf(cutXAt) + 3)} y={11} fontSize={8.6} fontWeight={600} fill={PALETTE.ochre} fontFamily="var(--font-mono)">
+                        Cut x₀ t={cutXAt}
+                      </text>
+                    </g>
+                  )}
+                  <path d={d} fill="none" stroke={corruptAt > 0 ? PALETTE.danger : PALETTE.cnn} strokeWidth={1.9} />
+                  <line x1={cx} y1={14} x2={cx} y2={96} stroke={PALETTE.ink} strokeDasharray="2 2" />
                 </>
               );
             })()}
           </svg>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
             {elapsedMs > 0 ? `${maxT} steps in ${elapsedMs.toFixed(0)} ms · Δ=${(loopDeltas[viewT - 1] ?? 0).toFixed(3)}` : 'Waiting for WASM...'}
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
             <button type="button" className="chip-btn" onClick={() => setMaxT((m) => (m === 40 ? 60 : 40))}>
-              Max T: {maxT}
+              Max passes: {maxT}
             </button>
             <button type="button" className="chip-btn" onClick={() => setOverlay((o) => (o === 'probs' ? 'delta' : 'probs'))}>
-              View: {overlay === 'probs' ? 'Path' : 'Delta'}
+              View: {overlay === 'probs' ? 'Path' : 'Step Delta'}
             </button>
           </div>
         </div>
       </div>
+
+      <LiveTakeaway tone={corruptAt > 0 && loopWrong === 0 ? 'viridian' : cutXAt > 0 ? 'ochre' : 'blue'}>
+        {corruptAt > 0 ? (
+          <>
+            After injecting heavy Gaussian noise at <strong>t = {corruptAt}</strong> (red spike on the sparkline), the 133K-param looped CNN is currently{' '}
+            <strong>{loopWrong === 0 ? 'back to an exact match ✓' : `${loopWrong} cells off`}</strong>. Re-reading the clean map via <code>x₀</code> lets it rebuild the lost path!
+          </>
+        ) : cutXAt > 0 ? (
+          <>
+            With the <strong>x₀ map wire cut at t = {cutXAt}</strong> (amber line), the model can no longer see the walls and its path dissolves ({loopWrong ?? '?'} cells off).
+          </>
+        ) : loopWrong === 0 && (normWrong ?? 0) > 0 ? (
+          <>
+            On this <strong>{size}×{size}</strong> maze, the <strong>133K</strong> looped model solved it exactly by running <strong>{maxT} passes</strong>, while the <strong>2.28M</strong> fixed-depth model missed <strong>{normWrong} cells</strong>.
+          </>
+        ) : (
+          <>
+            Click any <strong>Try this</strong> mission above or draw a longer wall detour on the maze to see when the fixed-depth model runs out of layers while the looped model keeps searching.
+          </>
+        )}
+      </LiveTakeaway>
     </EditorialStage>
   );
 };

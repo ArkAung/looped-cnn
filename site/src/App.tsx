@@ -14,11 +14,12 @@ import {
   MathDrawerPanel,
   NavItem,
   PredictGate,
+  SidebarNav,
   Term,
   TopNavBar,
 } from './components/EditorialChrome';
 import { Tex } from './components/Math';
-import { HeroRealFlipCanvas } from './components/HeroRealFlipCanvas';
+import { FoldedLoopPlayground } from './components/FoldedLoopPlayground';
 import { ReceptiveFieldRace } from './components/ReceptiveFieldRace';
 import { ConvolutionLoupeLab } from './components/ConvolutionLoupeLab';
 import { SplitVisionMicroscope } from './components/SplitVisionMicroscope';
@@ -28,14 +29,15 @@ import { ElasticFrontierAndAblations } from './components/ElasticFrontierAndAbla
 import { LiveMazeSurgeryLab } from './components/LiveMazeSurgeryLab';
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'sec-intro', short: '01', label: 'Receptive Field Race' },
-  { id: 'sec-anatomy', short: '02', label: 'Kernels & Recall Loupe' },
-  { id: 'sec-microscope', short: '03', label: 'CNN vs. ViT Microscope' },
-  { id: 'sec-surgery', short: '04', label: 'Live ONNX Surgery' },
-  { id: 'sec-extrapolation', short: '05', label: 'Extrapolation Forensics' },
-  { id: 'sec-frontier', short: '06', label: 'Frontier & Ablations' },
-  { id: 'sec-mazes', short: '07', label: '2D Maze Case Study' },
-  { id: 'sec-guide', short: '08', label: 'When to Loop' },
+  { id: 'sec-fold', short: '01', label: 'One Block, Repeated' },
+  { id: 'sec-rf', short: '02', label: 'Seeing Further Each Loop' },
+  { id: 'sec-kernel', short: '03', label: 'Build & Loop a Filter' },
+  { id: 'sec-microscope', short: '04', label: 'CNN vs. ViT Side by Side' },
+  { id: 'sec-surgery', short: '05', label: 'Break the Model Live' },
+  { id: 'sec-extrapolation', short: '06', label: 'Looping Too Far' },
+  { id: 'sec-traps', short: '07', label: 'Three Hidden Traps' },
+  { id: 'sec-mazes', short: '08', label: 'Live 2D Maze Test' },
+  { id: 'sec-guide', short: '09', label: 'When to Loop' },
 ];
 
 const REPO_URL = 'https://github.com/ArkAung/looped-cnn';
@@ -43,6 +45,7 @@ const COLAB_BASE = 'https://colab.research.google.com/github/ArkAung/looped-cnn/
 
 function ExplainerApp() {
   const { setActiveSection } = useExplainer();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [meta, setMeta] = useState<MetaData | null>(null);
   const [act1, setAct1] = useState<Act1BenchmarksData | null>(null);
   const [internals, setInternals] = useState<Act1InternalsData | null>(null);
@@ -57,7 +60,7 @@ function ExplainerApp() {
         const res = await fetch(`${base}${name}`, { cache: 'no-cache' });
         if (res.ok) setter(await res.json());
       } catch {
-        // Optional upgraded artifacts activate automatically once present.
+        // Optional data artifacts populate once present.
       }
     };
     loadJson<MetaData>('meta.json', setMeta);
@@ -70,7 +73,7 @@ function ExplainerApp() {
 
   useEffect(() => {
     const onScroll = () => {
-      const threshold = 140;
+      const threshold = 150;
       let current = NAV_ITEMS[0].id;
       for (const item of NAV_ITEMS) {
         const el = document.getElementById(item.id);
@@ -95,432 +98,392 @@ function ExplainerApp() {
   const mazeVit = act2?.models.find((m) => m.id === 'maze_vit_looped');
 
   return (
-    <div id="top">
-      <TopNavBar items={NAV_ITEMS} />
-      <GlossaryDrawer />
-      <MathDrawerPanel />
+    <div id="top" className="textbook-shell">
+      <SidebarNav
+        items={NAV_ITEMS}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
+      />
 
-      {/* Monograph Masthead with Real Split-Curtain Flip Photo */}
-      <header className="article-header">
-        <div className="header-inner">
-          <div className="masthead-grid">
-            <div>
-              <div className="eyebrow">Interactive Visual Field Guide · Looped Vision</div>
-              <h1 className="article-title">
-                Depth Through Time: Inside Looped Vision Models
-              </h1>
-              <p className="article-subtitle">
-                Drag the curtain on the right to see one shared Vision Transformer block revise a
-                wrong guess at pass 1 into the right answer at pass 8. Every lab below opens up the
-                actual learned weights, receptive waves, attention arcs, and failure modes of{' '}
-                <strong>looped CNNs</strong> and <strong>looped ViTs</strong> on real photographs.
+      <div className="textbook-main">
+        <TopNavBar
+          items={NAV_ITEMS}
+          onOpenMobileSidebar={() => setMobileMenuOpen(true)}
+        />
+        <GlossaryDrawer />
+        <MathDrawerPanel />
+
+        {/* Clean Spacious Textbook Masthead */}
+        <header className="article-header">
+          <div className="header-inner">
+            <div className="eyebrow">Interactive Playbook · Looped Vision</div>
+            <h1 className="article-title">
+              Depth Through Time: Inside Looped Vision Models
+            </h1>
+            <p className="article-subtitle">
+              Learn how neural networks trade extra depth for repeated passes through one shared block. Every chapter puts the real trained weights, filters, attention rays, and live browser models directly in your hands so you can poke them first and read the math whenever you want.
+            </p>
+            <div className="byline-bar">
+              <div>
+                <div className="byline-label">Code &amp; Weights</div>
+                <div className="byline-value">
+                  <a href={REPO_URL} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Github size={13} /> ArkAung/looped-cnn
+                  </a>
+                </div>
+              </div>
+              <div>
+                <div className="byline-label">Run It Yourself</div>
+                <div className="colab-pills">
+                  <a className="pill-link" href={`${COLAB_BASE}/01_act1_imagenette.ipynb`} target="_blank" rel="noreferrer">
+                    Act 1 <ExternalLink size={10} />
+                  </a>
+                  <a className="pill-link" href={`${COLAB_BASE}/03_ablations_and_dynamics.ipynb`} target="_blank" rel="noreferrer">
+                    Ablations <ExternalLink size={10} />
+                  </a>
+                  <a className="pill-link" href={`${COLAB_BASE}/02_act2_maze_reasoning.ipynb`} target="_blank" rel="noreferrer">
+                    Mazes <ExternalLink size={10} />
+                  </a>
+                </div>
+              </div>
+              <div>
+                <div className="byline-label">Real Training Data</div>
+                <div className="byline-value">Imagenette + 2D Mazes ({meta?.act1Hardware ?? 'Tesla T4'})</div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main className="page-shell">
+          <div className="article-body">
+            {/* 01 · One Block, Repeated */}
+            <section className="prose">
+              <h2 id="sec-fold" className="first-section">
+                <span className="section-index">01 · Start Here</span>
+                <br />
+                What happens when you fold 8 layers into 1 shared block?
+              </h2>
+              <p>
+                A regular deep network stacks separate blocks, each with its own learned weights. A <Term id="looped-architecture">looped architecture</Term> keeps only one reusable block and runs the exact same weights over and over, feeding each output right back into its own input while keeping a connection to the entry <Term id="stem">stem</Term> features <Tex tex="x_0" />.
               </p>
-              <div className="byline-bar">
-                <div>
-                  <div className="byline-label">Code &amp; Telemetry</div>
-                  <div className="byline-value">
-                    <a href={REPO_URL} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                      <Github size={13} /> ArkAung/looped-cnn
-                    </a>
+              <p>
+                Try folding the diagram below from 8 separate layers down to 1 shared block, then drag the curtain on the photo of an <strong>English springer</strong> to watch both the Looped CNN and the Looped ViT turn a wrong pass-1 guess into the right answer by pass 8.
+              </p>
+            </section>
+
+            <FoldedLoopPlayground internals={internals} benchmarks={act1} />
+
+            {/* 02 · Seeing Further Each Loop */}
+            <section className="prose">
+              <h2 id="sec-rf">
+                <span className="section-index">02 · Reach</span>
+                <br />
+                How does one small block see across an entire photograph?
+              </h2>
+              <p>
+                To loop cleanly, a block has to return the exact same shape it received. Vision Transformers keep one fixed grid of patches from start to finish (<Term id="isotropic">isotropic</Term>), while classic CNNs shrink the grid at each stage.
+              </p>
+              <p>
+                Play with the race below by dragging pins <strong>A</strong> and <strong>B</strong> to opposite corners of the photo. Step through passes 1 to 8 to compare how a local 5×5 filter grows outward versus how global <Term id="self-attention">self-attention</Term> connects every patch at once.
+              </p>
+            </section>
+
+            <ReceptiveFieldRace internals={internals} benchmarks={act1} />
+
+            {/* 03 · Build & Loop a Filter */}
+            <section className="prose">
+              <h2 id="sec-kernel">
+                <span className="section-index terracotta">03 · Kernels &amp; Memory</span>
+                <br />
+                What does one recycled 5×5 filter do when it runs again and again?
+              </h2>
+              <p>
+                Inside a looped <Term id="convnext">ConvNeXt block</Term>, the same <Term id="depthwise-conv">depthwise convolution</Term> weights slide over the grid on every single pass. If the block never looked back at the original photo via <Term id="input-injection">input recall</Term>, or if its <Term id="layerscale">LayerScale</Term> step size <Tex tex="\gamma" /> were too aggressive, repeated passes would blur or overwhelm the original edges.
+              </p>
+              <p>
+                Test that intuition directly below. Try switching to a clean <strong>Vertical Edge</strong> pattern, drag the blue box over the line, edit individual numbers inside the 5×5 kernel by dragging up and down, and turn the <strong>Photo Anchor (α)</strong> slider down to zero.
+              </p>
+            </section>
+
+            <ConvolutionLoupeLab internals={internals} compare={compare} />
+
+            {/* 04 · CNN vs. ViT Side by Side */}
+            <section className="prose">
+              <h2 id="sec-microscope">
+                <span className="section-index terracotta">04 · Inside a Forward Pass</span>
+                <br />
+                How do looped CNNs and looped ViTs change their minds?
+              </h2>
+              <p>
+                Slide your cursor or finger across either photo below to probe both real trained models at the same location and pass. On the ViT, curved white arcs show where that patch pulls cues via <Term id="self-attention">self-attention</Term> or multi-hop <Term id="attention-rollout">attention rollout</Term>. Switch to <strong>Patch Votes</strong> to run the <Term id="spatial-logit-lens">Spatial Logit Lens</Term> and watch green object votes appear before pooling.
+              </p>
+            </section>
+
+            <SplitVisionMicroscope data={internals} />
+
+            {/* 05 · Break the Model Live */}
+            <section className="prose">
+              <h2 id="sec-surgery">
+                <span className="section-index viridian">05 · Live Experiments</span>
+                <br />
+                What breaks if you hide the object or cut the recall wire mid-loop?
+              </h2>
+              <p>
+                Heatmaps show where a model looks, not what it depends on. In the lab below, both looped models run live inside your browser using WebAssembly. Paint straight onto any of the three images, upload your own photo, or click a wire switch to cut <Tex tex="x_0" /> recall after pass 1 or pass 4 and watch the probability bars react in real time.
+              </p>
+            </section>
+
+            <LiveVisionSurgeryLab data={internals} />
+
+            {/* 06 · Looping Too Far (UNSPOILED!) */}
+            <section className="prose">
+              <h2 id="sec-extrapolation">
+                <span className="section-index ochre">06 · Extrapolation</span>
+                <br />
+                What happens when you keep looping past training depth?
+              </h2>
+              <p>
+                Both models trained strictly up to 8 passes. Because the shared block does not take a fixed layer number as input, we can keep running it all the way to 24 passes on unseen validation images. Before peeking at the answer, draw your guess directly inside the amber zone of Lab 6, then click <strong>Reveal Real Data</strong>.
+              </p>
+            </section>
+
+            <ExtrapolationForensicsLab internals={internals} benchmarks={act1} compare={compare} />
+
+            {cnnSweep && vitSweep && (
+              <div className="stat-strip">
+                <div className="stat-cell">
+                  <div className="stat-k">CNN (pass 1 → 8 → 24)</div>
+                  <div className="stat-v">
+                    {(cnnSweep.accuracy[0] * 100).toFixed(1)} → {(cnnSweep.accuracy[7] * 100).toFixed(1)} → {(cnnSweep.accuracy[cnnSweep.accuracy.length - 1] * 100).toFixed(1)}%
+                  </div>
+                  <div className="stat-sub">
+                    1→8: +{cnnSweep.transitions_1_to_8?.wrongToRight ?? 0} / −{cnnSweep.transitions_1_to_8?.rightToWrong ?? 0} images
                   </div>
                 </div>
-                <div>
-                  <div className="byline-label">Reproduce</div>
-                  <div className="colab-pills">
-                    <a className="pill-link" href={`${COLAB_BASE}/01_act1_imagenette.ipynb`} target="_blank" rel="noreferrer">
-                      Act 1 <ExternalLink size={10} />
-                    </a>
-                    <a className="pill-link" href={`${COLAB_BASE}/03_ablations_and_dynamics.ipynb`} target="_blank" rel="noreferrer">
-                      Ablations <ExternalLink size={10} />
-                    </a>
-                    <a className="pill-link" href={`${COLAB_BASE}/02_act2_maze_reasoning.ipynb`} target="_blank" rel="noreferrer">
-                      Mazes <ExternalLink size={10} />
-                    </a>
+                <div className="stat-cell">
+                  <div className="stat-k">ViT (pass 1 → 8 → 24)</div>
+                  <div className="stat-v">
+                    {(vitSweep.accuracy[0] * 100).toFixed(1)} → {(vitSweep.accuracy[7] * 100).toFixed(1)} → {(vitSweep.accuracy[vitSweep.accuracy.length - 1] * 100).toFixed(1)}%
+                  </div>
+                  <div className="stat-sub">
+                    1→8: +{vitSweep.transitions_1_to_8?.wrongToRight ?? 0} / −{vitSweep.transitions_1_to_8?.rightToWrong ?? 0} images
                   </div>
                 </div>
-                <div>
-                  <div className="byline-label">Hardware</div>
-                  <div className="byline-value">{meta?.act1Hardware ?? 'Tesla T4'} · Real Weights</div>
+                <div className="stat-cell">
+                  <div className="stat-k">Root Cause</div>
+                  <div className="stat-v" style={{ color: '#b91c1c' }}>1/t drift</div>
+                  <div className="stat-sub">Unnormalized h grows linearly</div>
+                </div>
+                <div className="stat-cell">
+                  <div className="stat-k">Stabilized Fix (pass 24)</div>
+                  <div className="stat-v" style={{ color: '#15803d' }}>
+                    {compare?.stabilizedSweep
+                      ? `${(compare.stabilizedSweep.accuracy[compare.stabilizedSweep.accuracy.length - 1] * 100).toFixed(1)}%`
+                      : 'N/A'}
+                  </div>
+                  <div className="stat-sub">
+                    <Term id="pre-norm-inject">Pre-norm recall</Term> + <Term id="detached-warmup">warm-up</Term>
+                  </div>
                 </div>
               </div>
-            </div>
-            <HeroRealFlipCanvas data={internals} />
-          </div>
-        </div>
-      </header>
+            )}
 
-      <main className="page-shell">
-        <div className="article-body">
-          {/* 01 · Receptive Field Race */}
-          <section className="prose">
-            <h2 id="sec-intro" className="first-section">
-              <span className="section-index">01 · Spatial Mechanics</span>
-              <br />
-              How does one shared block see across an entire photograph?
-            </h2>
-            <p>
-              A standard deep network stacks <Tex tex="L" /> distinct layers with separate weights.
-              A <Term id="looped-architecture">looped architecture</Term> trains one reusable block{' '}
-              <Tex tex="f_\theta" /> and feeds its output back into itself <Tex tex="T" /> times,
-              always anchored by the entry <Term id="stem">stem</Term> features <Tex tex="x_0" />.
-            </p>
-            <p>
-              To loop cleanly, a block must return the same tensor shape it receives. Vision
-              Transformers are naturally <Term id="isotropic">isotropic</Term>, while classical CNNs
-              shrink spatially across stages. Below you can race all three families side by side on
-              your chosen photograph: drop a cue on one part of the object, drag the target ring to
-              another, and watch which step <Tex tex="t^*" /> first lets the two pixels talk.
-            </p>
-          </section>
+            {/* 07 · Three Hidden Traps */}
+            <section className="prose">
+              <h2 id="sec-traps">
+                <span className="section-index">07 · Benchmarks &amp; Traps</span>
+                <br />
+                How much memory do loops save, and which mistakes break them fastest?
+              </h2>
+              <p>
+                Switch the scatter plot below between stored parameters and <Term id="flops">FLOPs</Term> to see the real cost trade-off across all eight trained vision models. Before scrolling to the trap switchboard underneath, make a quick prediction about which single training mistake damages early-exit guesses most.
+              </p>
+            </section>
 
-          <ReceptiveFieldRace internals={internals} benchmarks={act1} />
+            <PredictGate
+              prompt="Starting from our baseline looped ConvNeXt (LayerNorm + x₀ recall + progressive loss), which single change hurts pass-4 accuracy most?"
+              options={[
+                {
+                  id: 'bn',
+                  label: 'Swapping in shared BatchNorm2d',
+                  feedback:
+                    'Close second! The shared BatchNorm trap drops pass-4 accuracy from 84.2% to 73.1% (−11.1 pts) and pulls peak accuracy down to 81.5%.',
+                },
+                {
+                  id: 'noinj',
+                  label: 'Removing x₀ input injection',
+                  feedback:
+                    'Removing x₀ hurts mildly on 128×128 photos (−0.5 pts peak) but becomes far more damaging on tasks that require looping across long distances.',
+                },
+                {
+                  id: 'final',
+                  label: 'Supervising final pass only',
+                  isRight: true,
+                  feedback:
+                    'Correct for pass 4: without progressive supervision, intermediate passes are never trained to be readable, dropping pass-4 accuracy from 84.2% down to 67.4% (and pass 1 down to 24.8%).',
+                },
+              ]}
+            />
 
-          {/* 02 · Live 5x5 Convolution & Recall Loupe */}
-          <section className="prose">
-            <h2 id="sec-anatomy">
-              <span className="section-index terracotta">02 · Kernels &amp; Recall</span>
-              <br />
-              What does one recycled 5×5 filter actually do to a photo?
-            </h2>
-            <p>
-              In an 8-layer CNN, early layers learn crisp edge detectors and late layers combine
-              those edges into object parts. Inside a looped <Term id="convnext">ConvNeXt block</Term>,
-              the exact same <Term id="depthwise-conv">depthwise convolution</Term> kernels run on
-              every single pass. To keep repeated edits from erasing the original photograph, the
-              block uses <Term id="input-injection">input recall</Term> and a small{' '}
-              <Term id="layerscale">LayerScale</Term> multiplier <Tex tex="\gamma" />.
-            </p>
-            <p>
-              Inspect those real weights directly below. Drag the 5×5 loupe across the image, edit
-              any weight vertically to perturb the kernel in real time, and pull the{' '}
-              <strong>Recall α</strong> valve down toward zero to see what happens when a looped
-              filter stops looking back at <Tex tex="x_0" />.
-            </p>
-          </section>
+            <ElasticFrontierAndAblations benchmarks={act1} ablations={ablations} />
 
-          <ConvolutionLoupeLab internals={internals} compare={compare} />
-
-          {/* 03 · Side-by-Side Microscope */}
-          <section className="prose">
-            <h2 id="sec-microscope">
-              <span className="section-index terracotta">03 · Inside One Forward Pass</span>
-              <br />
-              How do looped CNNs and ViTs change their minds?
-            </h2>
-            <p>
-              Move your cursor across either photograph below to inspect both trained models at the
-              exact same step. On the looped ViT, curved arcs show where the hovered patch pulls
-              information via <Term id="self-attention">self-attention</Term> (or multi-hop{' '}
-              <Term id="attention-rollout">attention rollout</Term>). On the looped CNN, the box
-              tracks its local neighborhood alongside the live step-change sparkline. Switch to{' '}
-              <Term id="spatial-logit-lens">Spatial Logit Lens</Term> to see which individual
-              patches already vote for the true class before pooling.
-            </p>
-          </section>
-
-          <SplitVisionMicroscope data={internals} />
-
-          {/* 04 · Live In-Browser ONNX Causal Surgery */}
-          <section className="prose">
-            <h2 id="sec-surgery">
-              <span className="section-index viridian">04 · Live Causal Interventions</span>
-              <br />
-              What happens if you occlude the photo or cut the recall wire mid-loop?
-            </h2>
-            <p>
-              Static heatmaps can show correlation without proving cause. Below, both trained looped
-              models run live inside your browser via WebAssembly (<code>cnn_stem/step/head.onnx</code>{' '}
-              and <code>vit_stem/step/head.onnx</code>). Paint a gray cutout or Gaussian static over
-              the subject, cut the <Tex tex="x_0" /> recall signal after step 1 or step 4, or turn{' '}
-              <Tex tex="\gamma" /> up and down to test how each architecture reacts in real time.
-            </p>
-          </section>
-
-          <LiveVisionSurgeryLab data={internals} />
-
-          {/* 05 · Extrapolation Forensics & Fixed-Point Illusion */}
-          <section className="prose">
-            <h2 id="sec-extrapolation">
-              <span className="section-index ochre">05 · Extrapolation &amp; Geometry</span>
-              <br />
-              What happens when you keep looping past training depth?
-            </h2>
-            <p>
-              Both models trained strictly to <Tex tex="T_{\text{train}} = 8" /> iterations. Because
-              the weights do not depend on the step number, we can keep running the exact same block
-              to <Tex tex="t = 24" />. Before looking at the result, make a quick guess below, then
-              sketch your own prediction directly inside the amber zone of Lab 5.
-            </p>
-          </section>
-
-          <PredictGate
-            prompt="When you run the trained T=8 looped ViT and CNN out to t=24 on Imagenette, what happens to validation accuracy?"
-            options={[
-              {
-                id: 'climb',
-                label: 'Keeps climbing past T=8',
-                feedback:
-                  'That happens on algorithmic puzzles like mazes when trained with detached random warm-up, not here. On Imagenette, unnormalized states drift linearly past step 8.',
-              },
-              {
-                id: 'plateau',
-                label: 'Settles on a flat plateau',
-                feedback:
-                  'The relative residual chart looks like a plateau because ‖Δh‖/‖h‖ drops as 1/t, yet accuracy actually falls by more than 12 percentage points.',
-              },
-              {
-                id: 'crash',
-                label: 'Drops steeply below T=8',
-                isRight: true,
-                feedback:
-                  'Correct. Linear growth in ‖hₜ‖₂ drowns out the fixed-norm x₀ recall branch, pulling both models down more than 12 points by t = 24.',
-              },
-            ]}
-          />
-
-          <ExtrapolationForensicsLab internals={internals} benchmarks={act1} compare={compare} />
-
-          {cnnSweep && vitSweep && (
-            <div className="stat-strip">
-              <div className="stat-cell">
-                <div className="stat-k">CNN (t=1 → 8 → 24)</div>
-                <div className="stat-v">
-                  {(cnnSweep.accuracy[0] * 100).toFixed(1)} → {(cnnSweep.accuracy[7] * 100).toFixed(1)} → {(cnnSweep.accuracy[cnnSweep.accuracy.length - 1] * 100).toFixed(1)}%
-                </div>
-                <div className="stat-sub">
-                  1→8: +{cnnSweep.transitions_1_to_8?.wrongToRight ?? 0} / −{cnnSweep.transitions_1_to_8?.rightToWrong ?? 0}
-                </div>
-              </div>
-              <div className="stat-cell">
-                <div className="stat-k">ViT (t=1 → 8 → 24)</div>
-                <div className="stat-v">
-                  {(vitSweep.accuracy[0] * 100).toFixed(1)} → {(vitSweep.accuracy[7] * 100).toFixed(1)} → {(vitSweep.accuracy[vitSweep.accuracy.length - 1] * 100).toFixed(1)}%
-                </div>
-                <div className="stat-sub">
-                  1→8: +{vitSweep.transitions_1_to_8?.wrongToRight ?? 0} / −{vitSweep.transitions_1_to_8?.rightToWrong ?? 0}
-                </div>
-              </div>
-              <div className="stat-cell">
-                <div className="stat-k">Root Cause Found</div>
-                <div className="stat-v" style={{ color: '#a62626' }}>1/t drift</div>
-                <div className="stat-sub">Unnormalized h grows linearly</div>
-              </div>
-              <div className="stat-cell">
-                <div className="stat-k">Stabilized Fix</div>
-                <div className="stat-v" style={{ color: '#1e6f5c' }}>
-                  {compare?.stabilizedSweep
-                    ? `${(compare.stabilizedSweep.accuracy[compare.stabilizedSweep.accuracy.length - 1] * 100).toFixed(1)}%`
-                    : 'Running'}
-                </div>
-                <div className="stat-sub">
-                  <Term id="pre-norm-inject">Pre-norm recall</Term> + <Term id="detached-warmup">warm-up</Term>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 06 · Elastic Frontier & Ablations */}
-          <section className="prose">
-            <h2 id="sec-frontier">
-              <span className="section-index">06 · Benchmarks &amp; Ablations</span>
-              <br />
-              How much does weight sharing save, and which design flaw breaks it fastest?
-            </h2>
-            <p>
-              Toggle the horizontal axis from stored parameters to <Term id="flops">FLOPs</Term>{' '}
-              and slide <strong>Compute T_test</strong> to watch looped models glide along a live
-              accuracy curve while deep unrolled models stay bolted to one fixed depth. Before
-              checking the ablation chart underneath, predict which single mistake hurts a looped
-              CNN most during intermediate steps.
-            </p>
-          </section>
-
-          <PredictGate
-            prompt="Starting from our baseline looped ConvNeXt (LayerNorm + x₀ recall + progressive loss), which single change hurts step-4 accuracy most?"
-            options={[
-              {
-                id: 'bn',
-                label: 'Swapping in shared BatchNorm2d',
-                feedback:
-                  'Close second! The shared BatchNorm trap drops step-4 accuracy from 84.2% to 73.0% (-11.2 points) and cuts peak accuracy to 81.5%.',
-              },
-              {
-                id: 'noinj',
-                label: 'Removing x₀ input injection',
-                feedback:
-                  'Removing x₀ hurts mildly on natural photos (-0.5% peak) but becomes severe when looping far past training depth or tracing long mazes.',
-              },
-              {
-                id: 'final',
-                label: 'Supervising final step only',
-                isRight: true,
-                feedback:
-                  'Correct for step 4: without progressive supervision, intermediate states are never trained to be readable, dropping step-4 accuracy from 84.2% down to 67.4%.',
-              },
-            ]}
-          />
-
-          <ElasticFrontierAndAblations benchmarks={act1} ablations={ablations} />
-
-          {mShallow && mDeep && mLoop && mVitDeep && mVitLoop && (
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Model</th>
-                    <th>Family</th>
-                    <th className="num">Params</th>
-                    <th className="num">FLOPs</th>
-                    <th className="num">Best Val Acc</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {act1!.models.map((m) => (
-                    <tr key={m.id} className={m.kind === 'looped' ? 'highlight' : undefined}>
-                      <td><strong>{m.label}</strong></td>
-                      <td>{m.family}</td>
-                      <td className="num">{(m.params / 1e6).toFixed(2)}M</td>
-                      <td className="num">{(m.flops / 1e9).toFixed(2)}G</td>
-                      <td className="num"><strong>{(m.bestValAcc * 100).toFixed(1)}%</strong></td>
+            {mShallow && mDeep && mLoop && mVitDeep && mVitLoop && (
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Model</th>
+                      <th>Family</th>
+                      <th className="num">Params</th>
+                      <th className="num">FLOPs</th>
+                      <th className="num">Best Val Acc</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {/* 07 · Compact Closing Case Study: 2D Mazes */}
-          <section className="prose">
-            <h2 id="sec-mazes">
-              <span className="section-index ochre">07 · Closing Case Study</span>
-              <br />
-              When do extra loops solve problems a fixed-depth model cannot?
-            </h2>
-            <p>
-              On <code>128×128</code> photos, 8 loops already cover the canvas. On long winding
-              mazes trained only at sizes <code>9×9</code> and <code>13×13</code> (
-              <Tex tex="T_{\text{train}} = 20" />) with{' '}
-              <Term id="detached-warmup">detached random warm-up</Term>, a fixed 20-layer CNN hits
-              a hard distance wall, while a <Term id="translation-equivariance">translation-equivariant</Term>{' '}
-              looped recall CNN can simply run more iterations. Test both live below, including
-              corrupting <Tex tex="h_t" /> mid-loop to verify self-healing.
-            </p>
-          </section>
-
-          <LiveMazeSurgeryLab data={act2} />
-
-          {mazeNorm && mazeLoop && mazeVit && (
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Maze Model (T_train = 20)</th>
-                    <th className="num">Params</th>
-                    <th className="num">13×13 (ID)</th>
-                    <th className="num">19×19 (OOD)</th>
-                    <th className="num">25×25 (OOD)</th>
-                    <th className="num">31×31 (OOD)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[mazeNorm, mazeLoop, mazeVit].map((m) => {
-                    const peak = (k: string) =>
-                      m.ood[k]
-                        ? `${(Math.max(...m.ood[k].results.map((r) => r.exactAcc)) * 100).toFixed(1)}%`
-                        : 'N/A';
-                    return (
-                      <tr key={m.id} className={m.id === 'maze_cnn_looped' ? 'highlight' : undefined}>
+                  </thead>
+                  <tbody>
+                    {act1!.models.map((m) => (
+                      <tr key={m.id} className={m.kind === 'looped' ? 'highlight' : undefined}>
                         <td><strong>{m.label}</strong></td>
-                        <td className="num">{(m.params / 1000).toFixed(0)}K</td>
-                        <td className="num">{peak('13x13')}</td>
-                        <td className="num">{peak('19x19')}</td>
-                        <td className="num">{peak('25x25')}</td>
-                        <td className="num">{peak('31x31')}</td>
+                        <td>{m.family}</td>
+                        <td className="num">{(m.params / 1e6).toFixed(2)}M</td>
+                        <td className="num">{(m.flops / 1e9).toFixed(2)}G</td>
+                        <td className="num"><strong>{(m.bestValAcc * 100).toFixed(1)}%</strong></td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          {/* 08 · Decision Matrix */}
-          <section className="prose">
-            <h2 id="sec-guide">
-              <span className="section-index">08 · Field Guide</span>
-              <br />
-              When should you loop a vision model, and when should you not?
-            </h2>
+            {/* 08 · Live 2D Maze Test (Unspoiled!) */}
+            <section className="prose">
+              <h2 id="sec-mazes">
+                <span className="section-index ochre">08 · Stress Test</span>
+                <br />
+                Can extra loops solve harder puzzles than a fixed-depth model?
+              </h2>
+              <p>
+                On compact photos, 8 passes already cover the image from edge to edge. To test whether looping unlocks harder problem sizes, we trained a tiny 133K-param <Term id="translation-equivariance">translation-equivariant</Term> looped CNN (with <Term id="detached-warmup">detached random warm-up</Term>) and a 2.28M-param fixed 20-layer CNN on <code>9×9</code> and <code>13×13</code> mazes only. Draw walls, try a larger <code>21×21</code> grid, or shock the hidden state mid-loop to see how both behave.
+              </p>
+            </section>
+
+            <LiveMazeSurgeryLab data={act2} />
+
+            {mazeNorm && mazeLoop && mazeVit && (
+              <div className="data-table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Maze Model (trained on 9×9 &amp; 13×13, 20 passes)</th>
+                      <th className="num">Params</th>
+                      <th className="num">13×13 (seen)</th>
+                      <th className="num">19×19 (unseen)</th>
+                      <th className="num">25×25 (unseen)</th>
+                      <th className="num">31×31 (unseen)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[mazeNorm, mazeLoop, mazeVit].map((m) => {
+                      const peak = (k: string) =>
+                        m.ood[k]
+                          ? `${(Math.max(...m.ood[k].results.map((r) => r.exactAcc)) * 100).toFixed(1)}%`
+                          : 'N/A';
+                      return (
+                        <tr key={m.id} className={m.id === 'maze_cnn_looped' ? 'highlight' : undefined}>
+                          <td><strong>{m.label}</strong></td>
+                          <td className="num">{(m.params / 1000).toFixed(0)}K</td>
+                          <td className="num">{peak('13x13')}</td>
+                          <td className="num">{peak('19x19')}</td>
+                          <td className="num">{peak('25x25')}</td>
+                          <td className="num">{peak('31x31')}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {/* 09 · Full-Width Decision Matrix */}
+            <section className="prose">
+              <h2 id="sec-guide">
+                <span className="section-index">09 · Field Guide</span>
+                <br />
+                When should you loop a vision model, and when should you not?
+              </h2>
+              <p>
+                Use this quick reference table to match each engineering goal with the pattern that held up in our experiments.
+              </p>
+            </section>
+
             <div className="data-table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Goal</th>
-                    <th>Recommended Choice</th>
-                    <th>Why (Evidence From This Study)</th>
+                    <th style={{ width: '24%' }}>Goal</th>
+                    <th style={{ width: '24%' }}>Recommended Choice</th>
+                    <th>Why (Evidence From Our Experiments)</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr className="highlight">
-                    <td><strong>Shrink parameters at fixed FLOPs</strong></td>
+                    <td><strong>Shrink parameters at fixed compute</strong></td>
                     <td>Looped ConvNeXt or ViT</td>
-                    <td>3.6× to 6.2× fewer stored weights near unrolled accuracy.</td>
+                    <td>Uses 3.6× to 6.2× fewer stored weights while landing near the unrolled 8-layer accuracy (84.1% vs. 84.4% CNN, 77.4% vs. 79.5% ViT).</td>
                   </tr>
                   <tr>
-                    <td><strong>Anytime early exit</strong></td>
+                    <td><strong>Stop early under a tight budget</strong></td>
                     <td>Add progressive supervision</td>
-                    <td>Without it, step-4 accuracy drops from 84.2% to 67.4%.</td>
+                    <td>Without grading intermediate passes, pass-4 accuracy drops from 84.2% to 67.4% and pass-1 accuracy drops to 24.8%.</td>
                   </tr>
                   <tr className="highlight">
-                    <td><strong>Extrapolate past T_train</strong></td>
+                    <td><strong>Run past training loop depth</strong></td>
                     <td>Pre-norm recall + detached warm-up</td>
-                    <td>Fixes 1/t recall drowning and prevents the −12% to −15% crash.</td>
+                    <td>Prevents the 1/t recall drowning effect and reduces the pass-24 crash from −12.1 pts (CNN) and −16.6 pts (ViT) down to −1.8 pts.</td>
                   </tr>
                   <tr>
-                    <td><strong>Out-of-distribution grid scaling</strong></td>
+                    <td><strong>Scale to larger unseen spatial grids</strong></td>
                     <td>Local looped Recall CNN</td>
-                    <td>Reaches 92.5% on 19×19 mazes vs. 68.5% fixed-depth and 0.0% ViT.</td>
+                    <td>Reaches 92.5% exact match on unseen 19×19 mazes versus 68.5% for the 20-layer fixed CNN and 0.0% for the looped ViT.</td>
                   </tr>
                   <tr>
-                    <td><strong>Fastest raw inference speed</strong></td>
-                    <td>Standard shallow / distilled CNN</td>
-                    <td>Looping reuses weights in memory, not FLOPs in time.</td>
+                    <td><strong>Fastest raw inference latency</strong></td>
+                    <td>Standard shallow or distilled CNN</td>
+                    <td>Looping reuses weights in memory, not operations in time, so an 8-pass loop still runs 8 passes sequentially.</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-          </section>
-        </div>
-      </main>
+          </div>
+        </main>
 
-      <footer className="article-footer">
-        <div className="footer-inner">
-          <div>
-            <h4>About This Guide</h4>
-            <p style={{ margin: 0 }}>
-              An open, reproducible visual exploration of looped vision models using real PyTorch
-              weights, exported tensors, and client-side ONNX Runtime WebAssembly.
-            </p>
+        <footer className="article-footer">
+          <div className="footer-inner">
+            <div>
+              <h4>About This Playbook</h4>
+              <p style={{ margin: 0 }}>
+                An open, reproducible interactive guide to looped vision models driven by real PyTorch weights, exported tensors, and live ONNX Runtime WebAssembly execution in your browser.
+              </p>
+            </div>
+            <div>
+              <h4>Key References</h4>
+              <ul style={{ margin: 0, paddingLeft: 16 }}>
+                <li>Dehghani et al. (2019), <em>Universal Transformers</em></li>
+                <li>Bai et al. (2019), <em>Deep Equilibrium Models</em></li>
+                <li>Schwarzschild et al. (2021), <em>Can You Learn an Algorithm?</em></li>
+                <li>Bansal et al. (2022), <em>End-to-end Algorithm Synthesis with Recurrent Networks</em></li>
+                <li>Geiping et al. (2025), <em>Huginn (Scaling Up Test-Time Compute with Latent Reasoning)</em></li>
+              </ul>
+            </div>
+            <div>
+              <h4>Open Source</h4>
+              <p style={{ margin: 0 }}>
+                Code, Colab Pro notebooks, Kaggle 2-GPU scripts, and split ONNX weights:{' '}
+                <a href={REPO_URL}>{REPO_URL.replace('https://', '')}</a>
+              </p>
+            </div>
           </div>
-          <div>
-            <h4>Key References</h4>
-            <ul style={{ margin: 0, paddingLeft: 16 }}>
-              <li>Dehghani et al. (2019), <em>Universal Transformers</em></li>
-              <li>Bai et al. (2019), <em>Deep Equilibrium Models</em></li>
-              <li>Schwarzschild et al. (2021), <em>Can You Learn an Algorithm?</em></li>
-              <li>Bansal et al. (2022), <em>End-to-end Algorithm Synthesis with Recurrent Networks</em></li>
-              <li>Geiping et al. (2025), <em>Huginn (Scaling Up Test-Time Compute with Latent Reasoning)</em></li>
-            </ul>
-          </div>
-          <div>
-            <h4>Open Source</h4>
-            <p style={{ margin: 0 }}>
-              Code, Colab Pro notebooks, Kaggle 2-GPU scripts, and split ONNX weights:{' '}
-              <a href={REPO_URL}>{REPO_URL.replace('https://', '')}</a>
-            </p>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      </div>
     </div>
   );
 }
