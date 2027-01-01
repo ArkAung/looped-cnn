@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BookOpen, Check, ChevronDown, ExternalLink, Github, Menu, Search, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ExternalLink, Github, Lightbulb, Menu, Search, X } from 'lucide-react';
 import { useExplainer } from '../context/ExplainerContext';
 import { GLOSSARY, findGlossaryEntry } from '../data/glossary';
 import { REFERENCES, findReference } from '../data/references';
@@ -723,4 +723,19 @@ export const EditorialStage: React.FC<{
     <div className="editorial-stage-body">{children}</div>
     {caption && <figcaption className="editorial-stage-caption">{caption}</figcaption>}
   </figure>
+);
+
+export const LabPrompt: React.FC<{
+  label?: string;
+  children: React.ReactNode;
+}> = ({ label, children }) => (
+  <aside className="lab-prompt" aria-label={label ?? 'Interactive prompt'}>
+    <div className="lab-prompt-icon" aria-hidden="true">
+      <Lightbulb size={15} strokeWidth={2} />
+    </div>
+    <div className="lab-prompt-body">
+      {label && <div className="lab-prompt-kicker">{label}</div>}
+      <div className="lab-prompt-text">{children}</div>
+    </div>
+  </aside>
 );

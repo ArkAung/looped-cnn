@@ -12,6 +12,7 @@ import { ExplainerProvider, useExplainer } from './context/ExplainerContext';
 import {
   Cite,
   GlossaryDrawer,
+  LabPrompt,
   MathDrawerPanel,
   NavItem,
   PredictGate,
@@ -190,9 +191,13 @@ function ExplainerApp() {
                 An unrolled 8-layer network stores eight separate weight sets (<Tex tex="\theta_1 \dots \theta_8" />), so each layer specializes for one depth. A <Term id="looped-architecture">looped architecture</Term> replaces that stack with one block <Tex tex="f_\theta" /> and feeds each output back into the block input for 8 passes: <Tex tex="h_t = f_\theta(h_{t-1}, x_0)" />.
               </p>
               <p>
-                The second argument, <Tex tex="x_0" />, plays a distinct role. The entry <Term id="stem">stem</Term> produces those initial spatial features from the raw photograph once, and a <Term id="skip-connection">skip connection</Term> <Cite id="he2016" /> supplies <Tex tex="x_0" /> on every iteration as a steady reference. Without it, repeated updates drift away from fine spatial structure. In Lab 1, switch between the 8-layer stack and the folded block to compare parameter storage against sequential compute passes, then move across passes 1 through 8 on the <strong>English springer</strong> photo.
+                The second argument, <Tex tex="x_0" />, plays a distinct role. The entry <Term id="stem">stem</Term> produces those initial spatial features from the raw photograph once, and a <Term id="skip-connection">skip connection</Term> <Cite id="he2016" /> supplies <Tex tex="x_0" /> on every iteration as a steady reference. Without it, repeated updates drift away from fine spatial structure.
               </p>
             </section>
+
+            <LabPrompt label="Lab 1">
+              Switch between the 8-layer stack and the folded block to compare parameter storage against sequential compute passes, then step across passes 1 through 8 on the <strong>English springer</strong> photo.
+            </LabPrompt>
 
             <FoldedLoopPlayground internals={internals} benchmarks={act1} />
 
@@ -221,9 +226,13 @@ function ExplainerApp() {
 
             <section className="prose">
               <p>
-                The <Term id="receptive-field">receptive field</Term> behaves differently across the two blocks. On pass 1, a 5×5 convolutional cell only combines neighbors within 2 cells in each direction. Each extra loop widens that square outward by 2 cells per side. By contrast, <Term id="self-attention">self-attention</Term> computes scores across every pair of patches on pass 1. Place pins <strong>A</strong> and <strong>B</strong> on opposite corners below, step from pass 1 to pass 8, and toggle the measured gradient ERF to compare theoretical bounds with trained sensitivity.
+                The <Term id="receptive-field">receptive field</Term> behaves differently across the two blocks. On pass 1, a 5×5 convolutional cell only combines neighbors within 2 cells in each direction. Each extra loop widens that square outward by 2 cells per side. By contrast, <Term id="self-attention">self-attention</Term> computes scores across every pair of patches on pass 1.
               </p>
             </section>
+
+            <LabPrompt label="Lab 2">
+              Place pins <strong>A</strong> and <strong>B</strong> on opposite corners, step from pass 1 to pass 8, and toggle the measured gradient ERF to compare theoretical bounds with trained sensitivity.
+            </LabPrompt>
 
             <ReceptiveFieldRace internals={internals} benchmarks={act1} />
 
@@ -247,9 +256,13 @@ function ExplainerApp() {
                 Each pass of our looped <Term id="convnext">ConvNeXt block</Term> <Cite id="liu2022" /> follows four operations. It blends the previous hidden state <Tex tex="h_{t-1}" /> with stem features <Tex tex="x_0" /> through <Term id="input-injection">input recall</Term> (parameterized here by <strong>Input Recall (α)</strong>), applies a per-channel 5×5 <Term id="depthwise-conv">depthwise convolution</Term>, mixes channels inside a <Term id="channel-mlp">channel MLP</Term>, and adds the result back scaled by a small learned <Term id="layerscale">LayerScale</Term> <Cite id="touvron2021" /> gain <Tex tex="\gamma" /> (<strong>Residual Scale (γ)</strong>).
               </p>
               <p>
-                The interactive figure below strips that block down to one grayscale channel so the mechanics stay legible. Load the <strong>Vertical Edge</strong> pattern and place the 5×5 box across the boundary to inspect the elementwise patch-times-kernel products. Then lower <strong>Input Recall (α)</strong> toward zero to observe edge drift without <Tex tex="x_0" />, and raise <strong>Residual Scale (γ)</strong> to see state energy amplify when updates are scaled too large.
+                The interactive figure below strips that block down to one grayscale channel so the mechanics stay legible.
               </p>
             </section>
+
+            <LabPrompt label="Lab 3">
+              Load the <strong>Vertical Edge</strong> pattern and place the 5×5 box across the boundary to inspect the elementwise products. Lower <strong>Input Recall (α)</strong> toward zero to observe edge drift without <Tex tex="x_0" />, then raise <strong>Residual Scale (γ)</strong> to observe state amplification.
+            </LabPrompt>
 
             <ConvolutionLoupeLab internals={internals} compare={compare} />
 
@@ -277,6 +290,10 @@ function ExplainerApp() {
               </p>
             </section>
 
+            <LabPrompt label="Lab 4">
+              Move the pointer across either photo to compare the CNN neighborhood with ViT attention arcs, toggle <strong>Patch Logits</strong> between pass 1 and pass 8, then inspect per-head distances under <strong>Channels &amp; Attention Heads</strong>.
+            </LabPrompt>
+
             <SplitVisionMicroscope data={internals} />
 
             <section className="prose">
@@ -298,10 +315,11 @@ function ExplainerApp() {
               <p>
                 Both looped models are exported as three separate <Term id="onnx-wasm">ONNX graphs</Term> (<code>stem</code>, <code>step</code>, and <code>head</code>) and executed locally in the browser via WebAssembly <Cite id="onnxruntime" />. Because the browser runs the loop one pass at a time, we can intervene between iterations without retraining.
               </p>
-              <p>
-                Paint over any region of the image, upload a custom photo, disable <Tex tex="x_0" /> recall after pass 1 or pass 4, or rescale <Tex tex="\gamma" />. Small delta numbers next to each probability bar report the exact change in percentage points relative to the clean 8-pass baseline.
-              </p>
             </section>
+
+            <LabPrompt label="Lab 5">
+              Paint over any region of the image, upload a custom photo, disable <Tex tex="x_0" /> recall after pass 1 or pass 4, or rescale <Tex tex="\gamma" />. Delta numbers next to each probability bar show the percentage-point change relative to the clean 8-pass baseline.
+            </LabPrompt>
 
             <LiveVisionSurgeryLab data={internals} />
 
@@ -324,10 +342,11 @@ function ExplainerApp() {
               <p>
                 Both Imagenette models were trained up to 8 passes (<Tex tex="t = 1 \dots 8" />). To test whether the shared block learned a repeatable update rule that holds beyond its training horizon, we evaluated both checkpoints from pass 1 to pass 24 on the full validation set.
               </p>
-              <p>
-                Before inspecting the measured curves, sketch your expected accuracy trajectory across passes 9 to 24 in the amber region below, then reveal the validation run and inspect the norm diagnostics beneath the main plot.
-              </p>
             </section>
+
+            <LabPrompt label="Lab 6">
+              Sketch an expected accuracy trajectory across passes 9 to 24 in the amber region, then reveal the validation run and inspect the norm diagnostics beneath the main plot.
+            </LabPrompt>
 
             <ExtrapolationForensicsLab internals={internals} benchmarks={act1} compare={compare} />
 
@@ -432,6 +451,10 @@ function ExplainerApp() {
               ]}
             />
 
+            <LabPrompt label="Lab 7">
+              Switch the scatter axis between <strong>Params (M)</strong> and <strong>FLOPs (G)</strong>, adjust <strong>Test loops T</strong>, and step through the three ablation tabs to compare LayerNorm with shared BatchNorm2d, <Tex tex="x_0" /> removal, and final-step-only supervision.
+            </LabPrompt>
+
             <ElasticFrontierAndAblations benchmarks={act1} ablations={ablations} />
 
             {mShallow && mDeep && mLoop && mVitDeep && mVitLoop && (
@@ -481,9 +504,13 @@ function ExplainerApp() {
                 Finding the shortest path through a 2D maze <Cite id="schwarzschild2021" /> requires propagating connectivity along winding corridors whose lengths grow with grid size. A fixed-depth network has a rigid ceiling on how far information can travel in one forward pass, whereas a recurrent <Term id="translation-equivariance">translation-equivariant</Term> block can run additional passes at test time.
               </p>
               <p>
-                We trained three models exclusively on small <code>9×9</code> and <code>13×13</code> mazes (20 passes): a 2.28M-parameter fixed 20-layer CNN, a 133K-parameter looped Recall CNN with <Term id="detached-warmup">detached random warm-up</Term>, and a 52K-parameter looped ViT. In Lab 8, switch to an unseen <code>21×21</code> grid, draw detour walls, and compare perturbing the hidden state <Tex tex="h_t" /> at step 15 against zeroing the <Tex tex="x_0" /> maze input at step 12.
+                We trained three models exclusively on small <code>9×9</code> and <code>13×13</code> mazes (20 passes): a 2.28M-parameter fixed 20-layer CNN, a 133K-parameter looped Recall CNN with <Term id="detached-warmup">detached random warm-up</Term>, and a 52K-parameter looped ViT.
               </p>
             </section>
+
+            <LabPrompt label="Lab 8">
+              Switch to an unseen <code>21×21</code> grid, draw detour walls, and compare perturbing the hidden state <Tex tex="h_t" /> at step 15 against zeroing the <Tex tex="x_0" /> maze input at step 12.
+            </LabPrompt>
 
             <LiveMazeSurgeryLab data={act2} />
 

@@ -1984,3 +1984,56 @@ code {
   color: var(--ink-secondary);
 }
 
+/* ---------- Lightbulb Interactive Lab Prompt Callout ---------- */
+.lab-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  max-width: var(--prose-width);
+  margin: 14px 0 18px;
+  padding: 11px 15px;
+  background: #fffcf4;
+  border: 1px solid #ead9b3;
+  border-left: 3px solid var(--c-accent-gold);
+  border-radius: 7px;
+  font-family: var(--font-sans);
+}
+
+.lab-prompt-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(180, 83, 9, 0.12);
+  color: var(--c-accent-gold);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.lab-prompt-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.lab-prompt-kicker {
+  font-family: var(--font-mono);
+  font-size: 9.8px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-accent-gold);
+  margin-bottom: 3px;
+}
+
+.lab-prompt-text {
+  font-size: 13.6px;
+  line-height: 1.56;
+  color: var(--ink-secondary);
+}
+
+.lab-prompt-text strong {
+  color: var(--ink);
+}
+
