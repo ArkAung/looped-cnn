@@ -484,7 +484,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
   return (
     <EditorialStage
       id="fig-surgery"
-      label="Lab 5"
+      label="Figure 5"
       title="Client-Side ONNX Interventions: Occlusion and Recall Ablation"
       controls={
         <div className="ctrl-row">

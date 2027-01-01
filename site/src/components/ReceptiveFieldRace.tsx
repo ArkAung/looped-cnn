@@ -364,7 +364,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
   return (
     <EditorialStage
       id="fig-rf-race"
-      label="Lab 2"
+      label="Figure 2"
       title="Receptive Field Growth Across Passes"
       controls={
         <div className="ctrl-row">

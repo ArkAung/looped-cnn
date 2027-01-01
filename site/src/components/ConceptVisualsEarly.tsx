@@ -924,7 +924,7 @@ export const TensorShapeLoopVisual: React.FC = () => {
           </>
         ) : (
           <>
-            Looping <strong>4 times inside each resolution stage</strong> avoids the shape mismatch, since each stage repeats a block at its own fixed resolution (32×32, 16×16, or 8×8). That still requires three separate weight blocks (<strong>2.10M</strong> params, <strong>80.0%</strong> val acc); toggle <strong>Add Pyramidal ResNet</strong> in Lab 2 below to compare its receptive field growth.
+            Looping <strong>4 times inside each resolution stage</strong> avoids the shape mismatch, since each stage repeats a block at its own fixed resolution (32×32, 16×16, or 8×8). That still requires three separate weight blocks (<strong>2.10M</strong> params, <strong>80.0%</strong> val acc); toggle <strong>Add Pyramidal ResNet</strong> in Figure 2 below to compare its receptive field growth.
           </>
         )}
       </LiveTakeaway>

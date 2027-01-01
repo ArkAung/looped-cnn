@@ -99,7 +99,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
   if (!internals || !cnn || !vit) {
     return (
-      <EditorialStage label="Lab 6" title="Extrapolating Past Training Depth (t = 1..24)">
+      <EditorialStage label="Figure 6" title="Extrapolating Past Training Depth (t = 1..24)">
         <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading validation sweep...</div>
       </EditorialStage>
     );
@@ -122,7 +122,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
   return (
     <EditorialStage
       id="fig-extrapolation"
-      label="Lab 6"
+      label="Figure 6"
       title="Extrapolating Past Training Depth (t = 1..24)"
       controls={
         <div className="ctrl-row">

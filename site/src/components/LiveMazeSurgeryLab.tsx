@@ -308,7 +308,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
   return (
     <EditorialStage
       id="fig-live-maze"
-      label="Lab 8"
+      label="Figure 8"
       title="Client-Side 2D Maze Solver: Edits and Mid-Loop Interventions"
       controls={
         <div className="ctrl-row">

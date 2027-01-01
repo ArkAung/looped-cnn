@@ -97,7 +97,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
   return (
     <EditorialStage
       id="fig-frontier"
-      label="Lab 7"
+      label="Figure 7"
       title="Efficiency Frontier and Training Ablations"
       controls={
         <div className="ctrl-row">

@@ -195,7 +195,7 @@ function ExplainerApp() {
               </p>
             </section>
 
-            <LabPrompt label="Lab 1">
+            <LabPrompt>
               Switch between the 8-layer stack and the folded block to compare parameter storage against sequential compute passes, then step across passes 1 through 8 on the <strong>English springer</strong> photo.
             </LabPrompt>
 
@@ -230,7 +230,7 @@ function ExplainerApp() {
               </p>
             </section>
 
-            <LabPrompt label="Lab 2">
+            <LabPrompt>
               Place pins <strong>A</strong> and <strong>B</strong> on opposite corners, step from pass 1 to pass 8, and toggle the measured gradient ERF to compare theoretical bounds with trained sensitivity.
             </LabPrompt>
 
@@ -238,7 +238,7 @@ function ExplainerApp() {
 
             <section className="prose">
               <p>
-                Lab 2 highlights two facts about spatial reach inside a loop. First, extra passes perform different jobs in the two families. When pins <strong>A</strong> and <strong>B</strong> sit 11 grid cells apart (<Term id="chebyshev-distance">Chebyshev distance</Term>) at opposite corners, the looped CNN needs 6 passes before information from one corner can reach the other. The looped ViT links them on pass 1 and uses passes 2 through 8 to refine pairwise weights across the grid. Second, switching on the measured gradient <Term id="erf">ERF</Term> <Cite id="luo2016" /> (<Tex tex="|\partial h_t[8,8]/\partial x|" />) shows that even when the theoretical square covers the whole canvas, trained sensitivity stays concentrated on the object and central neighborhood.
+                Figure 2 highlights two facts about spatial reach inside a loop. First, extra passes perform different jobs in the two families. When pins <strong>A</strong> and <strong>B</strong> sit 11 grid cells apart (<Term id="chebyshev-distance">Chebyshev distance</Term>) at opposite corners, the looped CNN needs 6 passes before information from one corner can reach the other. The looped ViT links them on pass 1 and uses passes 2 through 8 to refine pairwise weights across the grid. Second, switching on the measured gradient <Term id="erf">ERF</Term> <Cite id="luo2016" /> (<Tex tex="|\partial h_t[8,8]/\partial x|" />) shows that even when the theoretical square covers the whole canvas, trained sensitivity stays concentrated on the object and central neighborhood.
               </p>
               <p>
                 Spatial reach tells us how far signals travel across passes, yet it leaves an implementation question open. In an unrolled 8-layer CNN, layer 1 learns low-level edge detectors while layer 8 learns broader part detectors. When a looped CNN must apply one bank of 5×5 filters on every pass, how do those weights look, and what stops repeated filtering from blurring the image or blowing up activation magnitudes?
@@ -260,7 +260,7 @@ function ExplainerApp() {
               </p>
             </section>
 
-            <LabPrompt label="Lab 3">
+            <LabPrompt>
               Load the <strong>Vertical Edge</strong> pattern and place the 5×5 box across the boundary to inspect the elementwise products. Lower <strong>Input Recall (α)</strong> toward zero to observe edge drift without <Tex tex="x_0" />, then raise <strong>Residual Scale (γ)</strong> to observe state amplification.
             </LabPrompt>
 
@@ -283,14 +283,14 @@ function ExplainerApp() {
                 Comparing looped CNN and ViT trajectories
               </h2>
               <p>
-                Lab 4 locks both trained models to the same input photograph, patch coordinate, and pass index. The <strong>Spatial Focus</strong> view overlays the CNN&apos;s local neighborhood and per-step change sparkline beside the ViT&apos;s single-step <Term id="self-attention">self-attention</Term> <Tex tex="A_t" />, multi-hop <Term id="attention-rollout">attention rollout</Term> <Cite id="abnar2020" /> <Tex tex="\tilde{A}_t" />, and shift <Tex tex="A_8 - A_1" />.
+                Figure 4 locks both trained models to the same input photograph, patch coordinate, and pass index. The <strong>Spatial Focus</strong> view overlays the CNN&apos;s local neighborhood and per-step change sparkline beside the ViT&apos;s single-step <Term id="self-attention">self-attention</Term> <Tex tex="A_t" />, multi-hop <Term id="attention-rollout">attention rollout</Term> <Cite id="abnar2020" /> <Tex tex="\tilde{A}_t" />, and shift <Tex tex="A_8 - A_1" />.
               </p>
               <p>
                 Two additional views expose what the representations carry. <strong>Patch Logits</strong> applies the <Term id="spatial-logit-lens">Spatial Logit Lens</Term> <Cite id="nostalgebraist2020" /> before <Term id="global-avg-pool">global pooling</Term> to map which locations already favor the true class. <strong>Channels &amp; Attention Heads</strong> shows globally normalized channel maps and tracks each ViT head&apos;s mean attention distance across passes 1 to 16.
               </p>
             </section>
 
-            <LabPrompt label="Lab 4">
+            <LabPrompt>
               Move the pointer across either photo to compare the CNN neighborhood with ViT attention arcs, toggle <strong>Patch Logits</strong> between pass 1 and pass 8, then inspect per-head distances under <strong>Channels &amp; Attention Heads</strong>.
             </LabPrompt>
 
@@ -317,7 +317,7 @@ function ExplainerApp() {
               </p>
             </section>
 
-            <LabPrompt label="Lab 5">
+            <LabPrompt>
               Paint over any region of the image, upload a custom photo, disable <Tex tex="x_0" /> recall after pass 1 or pass 4, or rescale <Tex tex="\gamma" />. Delta numbers next to each probability bar show the percentage-point change relative to the clean 8-pass baseline.
             </LabPrompt>
 
@@ -328,7 +328,7 @@ function ExplainerApp() {
                 On <strong>English springer</strong>, occluding the center foreground sharply reduces true-class probability in both models (by 66 points on the CNN and 41 points on the ViT). That confirms the highlighted central logits correspond to causal reliance on the subject. Zeroing the <Tex tex="x_0" /> recall branch after pass 1 also degrades predictions (dropping CNN probability by 57 points) because the shared block was trained to receive stem features at every step.
               </p>
               <p>
-                If you push the <strong>Passes (T)</strong> slider in Lab 5 past the training depth of 8 toward 16, confidence often stops improving and begins to drift. Because the shared block receives no explicit step counter, we can iterate it past pass 8 across the full 3,925-image validation set. That raises a central test for iterative networks: does looping longer keep refining accuracy, settle onto a stable solution, or degrade?
+                If you push the <strong>Passes (T)</strong> slider in Figure 5 past the training depth of 8 toward 16, confidence often stops improving and begins to drift. Because the shared block receives no explicit step counter, we can iterate it past pass 8 across the full 3,925-image validation set. That raises a central test for iterative networks: does looping longer keep refining accuracy, settle onto a stable solution, or degrade?
               </p>
             </section>
 
@@ -344,7 +344,7 @@ function ExplainerApp() {
               </p>
             </section>
 
-            <LabPrompt label="Lab 6">
+            <LabPrompt>
               Sketch an expected accuracy trajectory across passes 9 to 24 in the amber region, then reveal the validation run and inspect the norm diagnostics beneath the main plot.
             </LabPrompt>
 
@@ -422,7 +422,7 @@ function ExplainerApp() {
                 Parameter savings and training failure modes
               </h2>
               <p>
-                The scatter plot in Lab 7 compares all eight Imagenette models by parameter count and <Term id="flops">FLOPs</Term>, alongside a breakdown of how many parameters sit inside each model&apos;s stem versus its shared block. Underneath the frontier plot, an ablation suite isolates three core choices on the looped ConvNeXt baseline: <Term id="layernorm">LayerNorm</Term> <Cite id="ba2016" /> versus <Term id="batchnorm-trap">shared BatchNorm2d</Term> <Cite id="ioffe2015" />, <Tex tex="x_0" /> input injection, and <Term id="progressive-supervision">progressive supervision</Term> on intermediate passes.
+                The scatter plot in Figure 7 compares all eight Imagenette models by parameter count and <Term id="flops">FLOPs</Term>, alongside a breakdown of how many parameters sit inside each model&apos;s stem versus its shared block. Underneath the frontier plot, an ablation suite isolates three core choices on the looped ConvNeXt baseline: <Term id="layernorm">LayerNorm</Term> <Cite id="ba2016" /> versus <Term id="batchnorm-trap">shared BatchNorm2d</Term> <Cite id="ioffe2015" />, <Tex tex="x_0" /> input injection, and <Term id="progressive-supervision">progressive supervision</Term> on intermediate passes.
               </p>
             </section>
 
@@ -451,7 +451,7 @@ function ExplainerApp() {
               ]}
             />
 
-            <LabPrompt label="Lab 7">
+            <LabPrompt>
               Switch the scatter axis between <strong>Params (M)</strong> and <strong>FLOPs (G)</strong>, adjust <strong>Test loops T</strong>, and step through the three ablation tabs to compare LayerNorm with shared BatchNorm2d, <Tex tex="x_0" /> removal, and final-step-only supervision.
             </LabPrompt>
 
@@ -508,7 +508,7 @@ function ExplainerApp() {
               </p>
             </section>
 
-            <LabPrompt label="Lab 8">
+            <LabPrompt>
               Switch to an unseen <code>21×21</code> grid, draw detour walls, and compare perturbing the hidden state <Tex tex="h_t" /> at step 15 against zeroing the <Tex tex="x_0" /> maze input at step 12.
             </LabPrompt>
 

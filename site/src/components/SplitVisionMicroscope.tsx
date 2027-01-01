@@ -278,7 +278,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
   if (!data || !meta || !cnnEntry || !vitEntry) {
     return (
-      <EditorialStage label="Lab 4" title="Internal Activations: Looped CNN vs. Looped ViT">
+      <EditorialStage label="Figure 4" title="Internal Activations: Looped CNN vs. Looped ViT">
         <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading activation data...</div>
       </EditorialStage>
     );
@@ -335,7 +335,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
   return (
     <EditorialStage
       id="fig-microscope"
-      label="Lab 4"
+      label="Figure 4"
       title="Internal Activations: Looped CNN vs. Looped ViT"
       controls={
         <div className="seg-group" role="tablist">

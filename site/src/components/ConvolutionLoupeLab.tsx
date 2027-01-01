@@ -456,7 +456,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
   if (!internals) {
     return (
-      <EditorialStage label="Lab 3" title="Iterating a 5×5 Depthwise Filter">
+      <EditorialStage label="Figure 3" title="Iterating a 5×5 Depthwise Filter">
         <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading filter banks...</div>
       </EditorialStage>
     );
@@ -465,7 +465,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
   return (
     <EditorialStage
       id="fig-anatomy"
-      label="Lab 3"
+      label="Figure 3"
       title="Iterating a 5×5 Depthwise Filter"
       controls={
         <div className="seg-group" role="tablist">

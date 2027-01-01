@@ -196,7 +196,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
   return (
     <EditorialStage
       id="fig-fold"
-      label="Lab 1"
+      label="Figure 1"
       title="Unrolled 8-Layer Stack vs. Single Shared Block"
       controls={
         <div className="ctrl-row">
