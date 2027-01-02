@@ -3,6 +3,7 @@ import * as ort from 'onnxruntime-web';
 import { Eraser, RotateCcw, Upload, Zap } from 'lucide-react';
 import { Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import {
   EditorialStage,
   GuidedMissions,
@@ -91,7 +92,7 @@ function spatialClassMap(spatialLogits: Float32Array, classIdx: number, side = 1
 }
 
 export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
-  const { selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
+  const { selectedSampleIdx, setSelectedSampleIdx, markExplored, lang } = useExplainer();
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [brush, setBrush] = useState<'occlude' | 'noise' | 'erase'>('occlude');
   const [cutStep, setCutStep] = useState<number>(0);
@@ -431,10 +432,10 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
   };
 
   const missions = [
-    { id: 'center', label: 'Occlude image center', onClick: stampCenterOcclusion },
+    { id: 'center', label: pick(lang, 'Occlude image center', 'ပုံအလယ်ကို ဖုံးကြည့်ပါ'), onClick: stampCenterOcclusion },
     {
       id: 'cut1',
-      label: 'Zero x₀ recall after pass 1',
+      label: pick(lang, 'Zero x₀ recall after pass 1', 'pass 1 ပြီးနောက် x₀ recall ကို 0 လုပ်ပါ'),
       onClick: () => {
         setCutStep(1);
         setGammaScale(1.0);
@@ -443,14 +444,14 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'gamma2',
-      label: 'Scale residual γ = 2.0×',
+      label: pick(lang, 'Scale residual γ = 2.0×', 'residual γ ကို 2.0× ချဲ့ပါ'),
       onClick: () => {
         setCutStep(0);
         setGammaScale(2.0);
         setActiveMission('gamma2');
       },
     },
-    { id: 'reset', label: 'Reset image & controls', onClick: resetAll },
+    { id: 'reset', label: pick(lang, 'Reset image & controls', 'ပုံနဲ့ control တွေ ပြန်စပါ'), onClick: resetAll },
   ];
 
   const paintHandlers = {
@@ -485,22 +486,26 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
     <EditorialStage
       id="fig-surgery"
       label="Figure 5"
-      title="Client-Side ONNX Interventions: Occlusion and Recall Ablation"
+      title={pick(
+        lang,
+        'Client-Side ONNX Interventions: Occlusion and Recall Ablation',
+        'Browser တွင်း ONNX လက်တွေ့စမ်းသပ်ချက်: ဖုံးအုပ်ခြင်း (occlusion) နဲ့ recall ဖြုတ်ကြည့်ခြင်း'
+      )}
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
             <button type="button" className={`seg-btn ${brush === 'occlude' ? 'active' : ''}`} onClick={() => setBrush('occlude')}>
-              Gray Mask
+              {pick(lang, 'Gray Mask', 'မီးခိုးရောင်ဖုံး')}
             </button>
             <button type="button" className={`seg-btn ${brush === 'noise' ? 'active' : ''}`} onClick={() => setBrush('noise')}>
-              Random Noise
+              {pick(lang, 'Random Noise', 'ကျပန်း noise')}
             </button>
             <button type="button" className={`seg-btn ${brush === 'erase' ? 'active' : ''}`} onClick={() => setBrush('erase')}>
-              <Eraser size={11} style={{ marginRight: 3, verticalAlign: -1 }} /> Restore
+              <Eraser size={11} style={{ marginRight: 3, verticalAlign: -1 }} /> {pick(lang, 'Restore', 'ပြန်ဖော်')}
             </button>
           </div>
           <label className="chip-btn" style={{ cursor: 'pointer' }}>
-            <Upload size={11} /> Upload Image
+            <Upload size={11} /> {pick(lang, 'Upload Image', 'ပုံတင်ပါ')}
             <input
               type="file"
               accept="image/*"
@@ -515,13 +520,21 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
             />
           </label>
           <button type="button" className="chip-btn" onClick={resetAll}>
-            <RotateCcw size={11} /> Reset
+            <RotateCcw size={11} /> {pick(lang, 'Reset', 'ပြန်စပါ')}
           </button>
         </div>
       }
       caption={
         <>
-          <strong>Client-side inference:</strong> All six split ONNX models (<code>cnn_stem/step/head.onnx</code> and <code>vit_stem/step/head.onnx</code>) run in the browser via WebAssembly. Painting on any of the three canvases modifies the input image and reruns both models.
+          {pick(
+            lang,
+            <>
+              <strong>Client-side inference:</strong> All six split ONNX models (<code>cnn_stem/step/head.onnx</code> and <code>vit_stem/step/head.onnx</code>) run in the browser via WebAssembly. Painting on any of the three canvases modifies the input image and reruns both models.
+            </>,
+            <>
+              <strong>Browser တွင်း inference:</strong> ခွဲထုတ်ထားတဲ့ ONNX model 6 ခုလုံး (<code>cnn_stem/step/head.onnx</code> နဲ့ <code>vit_stem/step/head.onnx</code>) ကို browser ထဲမှာ WebAssembly နဲ့ run ထားတာပါ။ canvas 3 ခုထဲက ကြိုက်တဲ့တစ်ခုပေါ် ဆွဲလိုက်ရင် input ပုံကို ပြောင်းလဲပြီး model နှစ်ခုလုံးကို ပြန် run ပေးပါတယ်။
+            </>
+          )}
           {status === 'ready' && cnnRes && vitRes && (
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, marginLeft: 8, color: PALETTE.inkMuted }}>
               (CNN {cnnRes.stepMs.toFixed(0)} ms · ViT {vitRes.stepMs.toFixed(0)} ms)
@@ -536,7 +549,9 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       {data && (
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
           <div style={{ display: 'flex', gap: 5, alignItems: 'center', overflowX: 'auto' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>Image:</span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: lang === 'my' ? 'none' : 'uppercase' }}>
+              {pick(lang, 'Image:', 'ပုံ:')}
+            </span>
             {data.microscopeMeta.slice(0, 6).map((m, i) => (
               <button
                 key={m.id}
@@ -554,12 +569,12 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
           </div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.4, color: isRunning ? PALETTE.cnn : PALETTE.recall }}>
             {status === 'loading'
-              ? 'Loading 6 ONNX models...'
+              ? pick(lang, 'Loading 6 ONNX models...', 'ONNX model 6 ခုကို တင်နေပါတယ်...')
               : status === 'unavailable'
-                ? 'ONNX WebAssembly unavailable'
+                ? pick(lang, 'ONNX WebAssembly unavailable', 'ONNX WebAssembly အသုံးပြုလို့ မရပါဘူး')
                 : isRunning
-                  ? 'Running forward pass...'
-                  : 'ONNX ready'}
+                  ? pick(lang, 'Running forward pass...', 'forward pass တွက်နေပါတယ်...')
+                  : pick(lang, 'ONNX ready', 'ONNX အသင့်ဖြစ်ပါပြီ')}
           </span>
         </div>
       )}
@@ -567,13 +582,13 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       {/* Mid-loop surgery wire controls */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 18px', padding: '10px 0 12px', borderTop: `1px solid ${PALETTE.border}`, borderBottom: `1px solid ${PALETTE.border}`, marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, textTransform: lang === 'my' ? 'none' : 'uppercase' }}>
             <Zap size={10} style={{ verticalAlign: -1 }} /> x₀ Recall:
           </span>
           {[
-            { k: 0, label: 'Active' },
-            { k: 1, label: 'Zero t > 1' },
-            { k: 4, label: 'Zero t > 4' },
+            { k: 0, label: pick(lang, 'Active', 'ဖွင့်ထား') },
+            { k: 1, label: pick(lang, 'Zero t > 1', 't > 1 မှာ 0') },
+            { k: 4, label: pick(lang, 'Zero t > 4', 't > 4 မှာ 0') },
           ].map((o) => (
             <button
               key={o.k}
@@ -590,11 +605,11 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
           ))}
         </div>
         <label className="slider-wrap">
-          <span>Residual Scale γ = <strong>{gammaScale.toFixed(1)}×</strong></span>
+          <span>{pick(lang, 'Residual Scale γ =', 'Residual scale γ =')} <strong>{gammaScale.toFixed(1)}×</strong></span>
           <input type="range" min={0} max={2.0} step={0.1} value={gammaScale} onChange={(e) => { markExplored('sec-surgery'); setGammaScale(Number(e.target.value)); }} style={{ width: 92 }} />
         </label>
         <label className="slider-wrap">
-          <span>Passes <strong>T = {steps}</strong></span>
+          <span>{pick(lang, 'Passes', 'Pass အရေအတွက်')} <strong>T = {steps}</strong></span>
           <input type="range" min={1} max={16} value={steps} onChange={(e) => { markExplored('sec-surgery'); setSteps(Number(e.target.value)); }} style={{ width: 92 }} />
         </label>
       </div>
@@ -602,11 +617,21 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       {/* Live Interactive Split-ONNX Execution Pipeline */}
       <div style={{ marginBottom: 16, paddingBottom: 12, borderBottom: `1px solid ${PALETTE.border}` }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, fontWeight: 600, color: PALETTE.inkSecondary, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-            Split-ONNX Execution Graph (click x₀ wire to cycle recall)
+          <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, fontWeight: 600, color: PALETTE.inkSecondary, textTransform: lang === 'my' ? 'none' : 'uppercase', letterSpacing: lang === 'my' ? 0 : '0.06em' }}>
+            {pick(
+              lang,
+              'Split-ONNX Execution Graph (click x₀ wire to cycle recall)',
+              'Split-ONNX လုပ်ဆောင်မှု diagram (recall ပြောင်းရန် x₀ ကြိုးကို နှိပ်ပါ)'
+            )}
           </span>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: isRunning ? PALETTE.cnn : PALETTE.inkMuted }}>
-            {isRunning ? 'Executing WASM sessions...' : `T = ${steps} passes · γ = ${gammaScale.toFixed(1)}× · x₀ ${cutStep === 0 ? 'active' : `zeroed t > ${cutStep}`}`}
+            {isRunning
+              ? pick(lang, 'Executing WASM sessions...', 'WASM session တွေ တွက်နေပါတယ်...')
+              : pick(
+                  lang,
+                  `T = ${steps} passes · γ = ${gammaScale.toFixed(1)}× · x₀ ${cutStep === 0 ? 'active' : `zeroed t > ${cutStep}`}`,
+                  `T = ${steps} passes · γ = ${gammaScale.toFixed(1)}× · x₀ ${cutStep === 0 ? 'ဖွင့်ထား' : `t > ${cutStep} မှာ 0`}`
+                )}
           </span>
         </div>
         <svg
@@ -841,7 +866,7 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
       <div className="grid-3" style={{ alignItems: 'start' }}>
         <div>
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-            1. Input Image {isCustom ? '(uploaded)' : `(${meta?.trueClass ?? ''})`}
+            {pick(lang, '1. Input Image', '1. Input ပုံ')} {isCustom ? pick(lang, '(uploaded)', '(တင်ထားတဲ့ပုံ)') : `(${meta?.trueClass ?? ''})`}
           </div>
           <canvas
             ref={baseCanvasRef}
@@ -849,7 +874,11 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
             style={{ width: '100%', maxWidth: 260, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
           />
           <div style={{ fontSize: 11, color: PALETTE.inkMuted, marginTop: 6 }}>
-            Click or drag on this canvas or either spatial map to mask pixels.
+            {pick(
+              lang,
+              'Click or drag on this canvas or either spatial map to mask pixels.',
+              'pixel တွေကို ဖုံးရန် ဒီ canvas ဒါမှမဟုတ် spatial map နှစ်ခုထဲက တစ်ခုပေါ် နှိပ်ပြီး ဆွဲကြည့်ပါ။'
+            )}
           </div>
         </div>
 
@@ -857,7 +886,13 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6, maxWidth: 260 }}>
             <strong style={{ fontSize: 12, color: PALETTE.cnn }}>2. Looped CNN</strong>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, fontWeight: 600, color: isCustom ? PALETTE.inkMuted : cnnRes?.predIdx === trueLabel ? PALETTE.recall : PALETTE.danger }}>
-              {cnnRes ? (isCustom ? 'top pred' : cnnRes.predIdx === trueLabel ? 'Correct ✓' : 'Wrong ✗') : '...'}
+              {cnnRes
+                ? isCustom
+                  ? pick(lang, 'top pred', 'ထိပ်ဆုံးခန့်မှန်းချက်')
+                  : cnnRes.predIdx === trueLabel
+                    ? pick(lang, 'Correct ✓', 'မှန် ✓')
+                    : pick(lang, 'Wrong ✗', 'မှား ✗')
+                : '...'}
             </span>
           </div>
           <canvas
@@ -885,7 +920,13 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6, maxWidth: 260 }}>
             <strong style={{ fontSize: 12, color: PALETTE.vit }}>3. Looped ViT</strong>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, fontWeight: 600, color: isCustom ? PALETTE.inkMuted : vitRes?.predIdx === trueLabel ? PALETTE.recall : PALETTE.danger }}>
-              {vitRes ? (isCustom ? 'top pred' : vitRes.predIdx === trueLabel ? 'Correct ✓' : 'Wrong ✗') : '...'}
+              {vitRes
+                ? isCustom
+                  ? pick(lang, 'top pred', 'ထိပ်ဆုံးခန့်မှန်းချက်')
+                  : vitRes.predIdx === trueLabel
+                    ? pick(lang, 'Correct ✓', 'မှန် ✓')
+                    : pick(lang, 'Wrong ✗', 'မှား ✗')
+                : '...'}
             </span>
           </div>
           <canvas
@@ -912,19 +953,37 @@ export const LiveVisionSurgeryLab: React.FC<Props> = ({ data }) => {
 
       <LiveTakeaway tone={cutStep > 0 || gammaScale > 1.3 ? 'ochre' : 'viridian'}>
         {!cnnRes || !vitRes ? (
-          'Loading split ONNX models into WebAssembly...'
+          pick(lang, 'Loading split ONNX models into WebAssembly...', 'ခွဲထုတ်ထားတဲ့ ONNX model တွေကို WebAssembly ထဲ တင်နေပါတယ်...')
         ) : isCustom ? (
-          <>
-            On the uploaded image, Looped CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and Looped ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Each spatial map tracks that model&apos;s top predicted class.
-          </>
+          pick(
+            lang,
+            <>
+              On the uploaded image, Looped CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and Looped ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Each spatial map tracks that model&apos;s top predicted class.
+            </>,
+            <>
+              တင်ထားတဲ့ပုံပေါ်မှာ Looped CNN က <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) လို့ ခန့်မှန်းပြီး Looped ViT က <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%) လို့ ခန့်မှန်းပါတယ်။ spatial map တစ်ခုချင်းစီက သက်ဆိုင်ရာ model ရဲ့ ထိပ်ဆုံးခန့်မှန်း class ကို ပြထားပါတယ်။
+            </>
+          )
         ) : cutStep > 0 ? (
-          <>
-            With <strong>x₀ recall zeroed after pass {cutStep}</strong>, CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Delta tags show percentage-point shifts relative to the unmodified baseline.
-          </>
+          pick(
+            lang,
+            <>
+              With <strong>x₀ recall zeroed after pass {cutStep}</strong>, CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Delta tags show percentage-point shifts relative to the unmodified baseline.
+            </>,
+            <>
+              <strong>pass {cutStep} ပြီးနောက် x₀ recall ကို 0 လုပ်လိုက်တဲ့အခါ</strong> CNN က <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) နဲ့ ViT က <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%) လို့ ခန့်မှန်းပါတယ်။ Delta တန်ဖိုးတွေက မပြင်ထားတဲ့ baseline နဲ့ ယှဉ်ပြီး ပြောင်းလဲသွားတဲ့ percentage point ပမာဏကို ပြတာပါ။
+            </>
+          )
         ) : (
-          <>
-            At <strong>T = {steps}</strong> and <strong>γ = {gammaScale.toFixed(1)}×</strong>, CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Delta tags show percentage-point changes relative to the unmasked baseline.
-          </>
+          pick(
+            lang,
+            <>
+              At <strong>T = {steps}</strong> and <strong>γ = {gammaScale.toFixed(1)}×</strong>, CNN predicts <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) and ViT predicts <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%). Delta tags show percentage-point changes relative to the unmasked baseline.
+            </>,
+            <>
+              <strong>T = {steps}</strong> နဲ့ <strong>γ = {gammaScale.toFixed(1)}×</strong> မှာ CNN က <strong>{cnnRes.predClass}</strong> ({(cnnRes.top3[0].prob * 100).toFixed(0)}%) နဲ့ ViT က <strong>{vitRes.predClass}</strong> ({(vitRes.top3[0].prob * 100).toFixed(0)}%) လို့ ခန့်မှန်းပါတယ်။ Delta တန်ဖိုးတွေက မဖုံးအုပ်ထားတဲ့ baseline နဲ့ ယှဉ်ပြီး ပြောင်းလဲသွားတဲ့ percentage point ပမာဏကို ပြတာပါ။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Act1AblationsData, Act1BenchmarksData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import { EditorialStage, LiveTakeaway, MathDrawerTrigger } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
 import { Tex } from './Math';
@@ -21,7 +22,7 @@ function modelColor(id: string): string {
 }
 
 export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablations }) => {
-  const { markExplored } = useExplainer();
+  const { markExplored, lang } = useExplainer();
   const [axis, setAxis] = useState<'params' | 'flops'>('params');
   const [tTest, setTTest] = useState(8);
   const [hoveredModel, setHoveredModel] = useState<string | null>(null);
@@ -98,7 +99,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
     <EditorialStage
       id="fig-frontier"
       label="Figure 7"
-      title="Efficiency Frontier and Training Ablations"
+      title={pick(lang, 'Efficiency Frontier and Training Ablations', 'Efficiency Frontier နဲ့ Training Ablations')}
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -117,15 +118,38 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
       }
       caption={
         <>
-          <strong>Stem parameter share:</strong> The isotropic ConvNeXt CNN places <strong>62.3%</strong> of its parameters (502K of 805K) in its 3-layer strided stem, so the 1-block shallow baseline already reaches 83.5% accuracy. The looped ViT places <strong>7.6%</strong> (37K of 485K) in its patch embedding; the remaining 91.9% resides in the shared block.
+          {pick(
+            lang,
+            <>
+              <strong>Stem parameter share:</strong> The isotropic ConvNeXt CNN places <strong>62.3%</strong> of its parameters (502K of 805K) in its 3-layer strided stem, so the 1-block shallow baseline already reaches 83.5% accuracy. The looped ViT places <strong>7.6%</strong> (37K of 485K) in its patch embedding; the remaining 91.9% resides in the shared block.
+            </>,
+            <>
+              <strong>Stem parameter ပါဝင်နှုန်း:</strong> Isotropic ConvNeXt CNN ရဲ့ parameter တွေထဲက <strong>62.3%</strong> (805K ထဲက 502K) ဟာ layer 3 ခုပါတဲ့ strided stem ထဲမှာ ရှိနေတာကြောင့် block 1 ခုတည်းပါတဲ့ shallow baseline တောင် 83.5% accuracy ရနေပါတယ်။ Looped ViT ကတော့ patch embedding ထဲမှာ <strong>7.6%</strong> (485K ထဲက 37K) ပဲ ရှိပြီး ကျန်တဲ့ 91.9% က မျှဝေသုံးတဲ့ block ထဲမှာ ရှိပါတယ်။
+            </>
+          )}
           <br />
-          <MathDrawerTrigger label="Show progressive loss & FLOPs formula" title="Progressive Supervision & FLOPs">
+          <MathDrawerTrigger
+            label={pick(lang, 'Show progressive loss & FLOPs formula', 'Progressive loss နဲ့ FLOPs ပုံသေနည်း ပြပါ')}
+            title={pick(lang, 'Progressive Supervision & FLOPs', 'Progressive Supervision နဲ့ FLOPs')}
+          >
             <Tex display tex="\mathcal{L}_{\text{Act1}} = 0.65\,\mathrm{CE}(g(h_T), y) + 0.35 \sum_{t=1}^{T-1} \frac{t}{\sum_{j=1}^{T-1} j}\,\mathrm{CE}(g(h_t), y)" />
             <p>
-              Applying the classifier head at every intermediate step keeps early representations decodable for anytime exiting. Without intermediate loss terms, pass-4 accuracy falls from 84.2% to 67.4%, and pass-1 accuracy drops to 24.8%.
+              {pick(
+                lang,
+                'Applying the classifier head at every intermediate step keeps early representations decodable for anytime exiting. Without intermediate loss terms, pass-4 accuracy falls from 84.2% to 67.4%, and pass-1 accuracy drops to 24.8%.',
+                'ကြားခံ step တိုင်းမှာ classifier head ကို သုံးပေးထားလို့ အစောပိုင်း pass တွေကနေ ကြိုက်တဲ့အချိန် ရပ်ထုတ်လို့ ရနေတာပါ။ ကြားခံ loss မပါရင် pass 4 accuracy က 84.2% ကနေ 67.4% ကို ကျသွားပြီး pass 1 accuracy က 24.8% အထိ ကျသွားပါတယ်။'
+              )}
             </p>
             <p>
-              On the FLOPs axis, test-time compute for looped isotropic models is estimated as <code>28% stem + 72% loop × (T / 8)</code> relative to their measured 8-pass GFLOPs.
+              {pick(
+                lang,
+                <>
+                  On the FLOPs axis, test-time compute for looped isotropic models is estimated as <code>28% stem + 72% loop × (T / 8)</code> relative to their measured 8-pass GFLOPs.
+                </>,
+                <>
+                  FLOPs ဝင်ရိုးပေါ်မှာ looped isotropic model တွေရဲ့ test-time compute ကို တိုင်းတာထားတဲ့ 8-pass GFLOPs နဲ့ ယှဉ်ပြီး <code>28% stem + 72% loop × (T / 8)</code> လို့ ခန့်မှန်းတွက်ထားပါတယ်။
+                </>
+              )}
             </p>
           </MathDrawerTrigger>
         </>
@@ -152,7 +176,9 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
               </g>
             ))}
             <text x={pad.l + plotW / 2} y={H - 8} textAnchor="middle" fontSize={11} fill={PALETTE.inkSecondary}>
-              {axis === 'params' ? 'Stored Parameters (Millions)' : 'Inference Compute (GFLOPs at selected loop count)'}
+              {axis === 'params'
+                ? pick(lang, 'Stored Parameters (Millions)', 'Params (M)')
+                : pick(lang, 'Inference Compute (GFLOPs at selected loop count)', 'FLOPs (G) at selected T')}
             </text>
 
             {axis === 'flops' &&
@@ -250,7 +276,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
 
         <div className="panel-rule-left">
           <div style={{ fontSize: 12.2, fontWeight: 600, marginBottom: 10 }}>
-            Stem vs. Shared Block Parameters
+            {pick(lang, 'Stem vs. Shared Block Parameters', 'Stem နဲ့ မျှဝေ block parameter အချိုး')}
           </div>
           {[
             { label: 'Looped ConvNeXt (805K)', stem: 62.3, block: 37.4, col: PALETTE.cnn },
@@ -269,7 +295,15 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
             </div>
           ))}
           <div style={{ fontSize: 12, color: PALETTE.inkSecondary, lineHeight: 1.54, marginTop: 10 }}>
-            Hover any point to inspect parameter count, compute, and validation accuracy. Switching X to <strong>FLOPs (G)</strong> and adjusting <strong>Test loops T</strong> traces accuracy across loop counts.
+            {pick(
+              lang,
+              <>
+                Hover any point to inspect parameter count, compute, and validation accuracy. Switching X to <strong>FLOPs (G)</strong> and adjusting <strong>Test loops T</strong> traces accuracy across loop counts.
+              </>,
+              <>
+                အစက်တစ်ခုချင်းစီပေါ် mouse တင်ပြီး parameter အရေအတွက်၊ တွက်ချက်မှုပမာဏနဲ့ validation accuracy ကို စစ်ကြည့်ပါ။ X ဝင်ရိုးကို <strong>FLOPs (G)</strong> ကို ပြောင်းပြီး <strong>Test loops T</strong> ကို ရွှေ့ကြည့်ရင် loop အရေအတွက်အလိုက် accuracy လမ်းကြောင်းကို တွေ့ရပါမယ်။
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -277,16 +311,18 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
       {/* Bottom: Unclipped Ablations + Contextual Diagnostic Panel */}
       <div style={{ borderTop: `1px solid ${PALETTE.borderStrong}`, paddingTop: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-          <div style={{ fontSize: 13.4, fontWeight: 600 }}>Training Ablations (20% to 90% Scale)</div>
+          <div style={{ fontSize: 13.4, fontWeight: 600 }}>
+            {pick(lang, 'Training Ablations (20% to 90% Scale)', 'Training Ablations (20% ကနေ 90% စကေး)')}
+          </div>
           <div className="seg-group">
             <button type="button" className={`seg-btn ${ablTab === 'norm' ? 'active' : ''}`} onClick={() => { setHoveredAbl(null); setAblTab('norm'); }}>
               1. Shared BatchNorm
             </button>
             <button type="button" className={`seg-btn ${ablTab === 'injection' ? 'active' : ''}`} onClick={() => { setHoveredAbl(null); setAblTab('injection'); }}>
-              2. No x₀ Injection
+              {pick(lang, '2. No x₀ Injection', '2. x₀ Injection မပါ')}
             </button>
             <button type="button" className={`seg-btn ${ablTab === 'supervision' ? 'active' : ''}`} onClick={() => { setHoveredAbl(null); setAblTab('supervision'); }}>
-              3. Final-Step Loss Only
+              {pick(lang, '3. Final-Step Loss Only', '3. နောက်ဆုံး pass loss သီးသန့်')}
             </button>
           </div>
         </div>
@@ -330,7 +366,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                 );
               })}
               <text x={223} y={197} textAnchor="middle" fontSize={10} fill={PALETTE.inkSecondary}>
-                Validation accuracy across passes t = 1..16
+                {pick(lang, 'Validation accuracy across passes t = 1..16', 'Validation accuracy (t = 1..16)')}
               </text>
             </svg>
 
@@ -360,7 +396,13 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
             {ablTab === 'norm' && (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>Shared BatchNorm Statistics at t = {bnStep}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>
+                    {pick(
+                      lang,
+                      `Shared BatchNorm Statistics at t = ${bnStep}`,
+                      `pass t = ${bnStep} မှာရှိတဲ့ Shared BatchNorm stats`
+                    )}
+                  </span>
                   <input type="range" min={1} max={Math.max(1, bnStds.length)} value={bnStep} onChange={(e) => { markExplored('sec-traps'); setBnStep(Number(e.target.value)); }} style={{ width: 110, accentColor: PALETTE.vit }} />
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -384,7 +426,7 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                       }}
                       style={{ accentColor: PALETTE.recall, cursor: 'pointer' }}
                     />
-                    <span>Show LayerNorm reference</span>
+                    <span>{pick(lang, 'Show LayerNorm reference', 'LayerNorm ရည်ညွှန်းမျဉ်း ပြပါ')}</span>
                   </label>
                   {showLnRef && (
                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: 9.8, color: PALETTE.recall }}>
@@ -410,14 +452,24 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                   )}
                 </svg>
                 <p style={{ fontSize: 12, color: PALETTE.inkSecondary, margin: '8px 0 0' }}>
-                  A single shared BatchNorm averages statistics across all 8 passes into one set of running estimates. At pass 4, accuracy drops from 84.2% to 73.1% (−11.1 pts). LayerNorm re-normalizes each sample independently at every pass, so μ stays at 0.0 and σ stays at 1.0.
+                  {pick(
+                    lang,
+                    'A single shared BatchNorm averages statistics across all 8 passes into one set of running estimates. At pass 4, accuracy drops from 84.2% to 73.1% (−11.1 pts). LayerNorm re-normalizes each sample independently at every pass, so μ stays at 0.0 and σ stays at 1.0.',
+                    'Shared BatchNorm တစ်ခုတည်းက pass 8 ခုလုံးရဲ့ stats တွေကို running estimate တစ်ခုတည်းအဖြစ် ပျမ်းမျှယူလိုက်ပါတယ်။ pass 4 မှာ accuracy က 84.2% ကနေ 73.1% (−11.1 pts) အထိ ကျသွားပါတယ်။ LayerNorm ကတော့ pass တိုင်းမှာ sample တစ်ခုချင်းစီကို သီးခြားစီ ပြန် normalize လုပ်ပေးလို့ μ = 0.0 နဲ့ σ = 1.0 မှာပဲ ဆက်ရှိနေပါတယ်။'
+                  )}
                 </p>
               </div>
             )}
 
             {ablTab === 'injection' && ablBase && ablNoInj && (
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 10 }}>x₀ Injection Impact at Passes 1, 8, and 16</div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 10 }}>
+                  {pick(
+                    lang,
+                    'x₀ Injection Impact at Passes 1, 8, and 16',
+                    'pass 1၊ 8 နဲ့ 16 မှာ x₀ Injection ရဲ့ သက်ရောက်မှု'
+                  )}
+                </div>
                 {[0, 7, 15].map((i) => {
                   const b = (ablBase.dynamics.stepAccuracies[i] ?? 0) * 100;
                   const n = (ablNoInj.dynamics.stepAccuracies[i] ?? 0) * 100;
@@ -428,12 +480,12 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                         <div style={{ display: 'grid', gridTemplateColumns: '88px 1fr 44px', alignItems: 'center', gap: 8, fontSize: 11.4 }}>
-                          <span style={{ color: PALETTE.cnn, fontWeight: 600 }}>With x₀</span>
+                          <span style={{ color: PALETTE.cnn, fontWeight: 600 }}>{pick(lang, 'With x₀', 'x₀ ပါ')}</span>
                           <div className="prob-track" style={{ height: 8 }}><div className="prob-fill" style={{ width: `${b}%`, background: PALETTE.cnn }} /></div>
                           <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', textAlign: 'right' }}>{b.toFixed(1)}%</strong>
                         </div>
                         <div style={{ display: 'grid', gridTemplateColumns: '88px 1fr 44px', alignItems: 'center', gap: 8, fontSize: 11.4 }}>
-                          <span style={{ color: PALETTE.vit, fontWeight: 600 }}>No x₀</span>
+                          <span style={{ color: PALETTE.vit, fontWeight: 600 }}>{pick(lang, 'No x₀', 'x₀ မပါ')}</span>
                           <div className="prob-track" style={{ height: 8 }}><div className="prob-fill" style={{ width: `${n}%`, background: PALETTE.vit }} /></div>
                           <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', textAlign: 'right' }}>{n.toFixed(1)}%</strong>
                         </div>
@@ -442,7 +494,11 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                   );
                 })}
                 <p style={{ fontSize: 12, color: PALETTE.inkSecondary, margin: '6px 0 0' }}>
-                  On 128×128 Imagenette images the accuracy difference is small (−0.5 pts at peak). On 2D mazes in Section 08, removing x₀ causes path tracing to fail.
+                  {pick(
+                    lang,
+                    'On 128×128 Imagenette images the accuracy difference is small (−0.5 pts at peak). On 2D mazes in Section 08, removing x₀ causes path tracing to fail.',
+                    '128×128 Imagenette ပုံတွေမှာတော့ accuracy ကွာခြားချက်က နည်းပါတယ် (အမြင့်ဆုံးမှာ −0.5 pts)။ အခန်း 08 က 2D maze တွေမှာတော့ x₀ ကို ဖြုတ်လိုက်ရင် လမ်းကြောင်းရှာဖွေမှု ပျက်သွားပါတယ်။'
+                  )}
                 </p>
               </div>
             )}
@@ -450,7 +506,13 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
             {ablTab === 'supervision' && ablBase && ablFinal && (
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>Early-Exit Accuracy (exit at t = {exitStep})</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>
+                    {pick(
+                      lang,
+                      `Early-Exit Accuracy (exit at t = ${exitStep})`,
+                      `Early-Exit Accuracy (pass t = ${exitStep} မှာ ရပ်ခြင်း)`
+                    )}
+                  </span>
                   <input type="range" min={1} max={8} value={exitStep} onChange={(e) => { markExplored('sec-traps'); setExitStep(Number(e.target.value)); }} style={{ width: 110 }} />
                 </div>
                 {(() => {
@@ -460,20 +522,24 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 14px', background: PALETTE.paperTop, border: `1px solid ${PALETTE.border}`, borderRadius: 6 }}>
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                          <strong style={{ color: PALETTE.cnn }}>Progressive Loss (all passes)</strong>
+                          <strong style={{ color: PALETTE.cnn }}>
+                            {pick(lang, 'Progressive Loss (all passes)', 'Progressive Loss (pass အားလုံး)')}
+                          </strong>
                           <strong className="tabular" style={{ fontFamily: 'var(--font-mono)' }}>{pProg.toFixed(1)}%</strong>
                         </div>
                         <div className="prob-track" style={{ height: 10 }}><div className="prob-fill" style={{ width: `${pProg}%`, background: PALETTE.cnn }} /></div>
                       </div>
                       <div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
-                          <strong style={{ color: PALETTE.vit }}>Final-Step Loss Only</strong>
+                          <strong style={{ color: PALETTE.vit }}>
+                            {pick(lang, 'Final-Step Loss Only', 'နောက်ဆုံး pass loss သီးသန့်')}
+                          </strong>
                           <strong className="tabular" style={{ fontFamily: 'var(--font-mono)' }}>{pFinal.toFixed(1)}%</strong>
                         </div>
                         <div className="prob-track" style={{ height: 10 }}><div className="prob-fill" style={{ width: `${pFinal}%`, background: PALETTE.vit }} /></div>
                       </div>
                       <div style={{ fontSize: 11.6, color: PALETTE.inkSecondary }}>
-                        Difference at pass {exitStep}: <strong>{(pProg - pFinal >= 0 ? '+' : '')}{(pProg - pFinal).toFixed(1)} pts</strong>
+                        {pick(lang, `Difference at pass ${exitStep}:`, `pass ${exitStep} မှာ ကွာခြားချက်:`)} <strong>{(pProg - pFinal >= 0 ? '+' : '')}{(pProg - pFinal).toFixed(1)} pts</strong>
                       </div>
                     </div>
                   );
@@ -486,11 +552,23 @@ export const ElasticFrontierAndAblations: React.FC<Props> = ({ benchmarks, ablat
 
       <LiveTakeaway tone={ablTab === 'norm' ? 'danger' : ablTab === 'supervision' ? 'ochre' : 'blue'}>
         {ablTab === 'norm' ? (
-          <>At pass <strong>t = {bnStep}</strong>, the activation spread (σ = <strong>{(bnStds[bnStep - 1] ?? 1).toFixed(2)}</strong>) differs from the shared running estimate (σ = <strong>{meanOfStds.toFixed(2)}</strong>). Per-sample normalization such as LayerNorm avoids this cross-step mismatch.</>
+          pick(
+            lang,
+            <>At pass <strong>t = {bnStep}</strong>, the activation spread (σ = <strong>{(bnStds[bnStep - 1] ?? 1).toFixed(2)}</strong>) differs from the shared running estimate (σ = <strong>{meanOfStds.toFixed(2)}</strong>). Per-sample normalization such as LayerNorm avoids this cross-step mismatch.</>,
+            <>pass <strong>t = {bnStep}</strong> မှာ activation ပျံ့နှံ့မှု (σ = <strong>{(bnStds[bnStep - 1] ?? 1).toFixed(2)}</strong>) က မျှဝေထားတဲ့ running estimate (σ = <strong>{meanOfStds.toFixed(2)}</strong>) နဲ့ မတူတော့ပါဘူး။ LayerNorm လို sample တစ်ခုချင်း normalize လုပ်တဲ့နည်းက ဒီလို step အချင်းချင်း မကိုက်ညီတဲ့ပြဿနာကို ရှောင်ရှားပေးပါတယ်။</>
+          )
         ) : ablTab === 'supervision' ? (
-          <>Without progressive supervision, pass-1 accuracy is <strong>24.8%</strong> on 10 classes vs. <strong>76.7%</strong> with intermediate loss terms. At exit pass <strong>t = {exitStep}</strong>, progressive supervision scores <strong>{((ablBase?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong> vs. <strong>{((ablFinal?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong>.</>
+          pick(
+            lang,
+            <>Without progressive supervision, pass-1 accuracy is <strong>24.8%</strong> on 10 classes vs. <strong>76.7%</strong> with intermediate loss terms. At exit pass <strong>t = {exitStep}</strong>, progressive supervision scores <strong>{((ablBase?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong> vs. <strong>{((ablFinal?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong>.</>,
+            <>progressive supervision မပါရင် class 10 ခုမှာ pass 1 accuracy က <strong>24.8%</strong> ပဲ ရှိပြီး ကြားခံ loss ထည့်ထားတဲ့အခါ <strong>76.7%</strong> ရပါတယ်။ exit pass <strong>t = {exitStep}</strong> မှာ progressive supervision က <strong>{((ablBase?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong> ရပြီး နောက်ဆုံး step သီးသန့်က <strong>{((ablFinal?.dynamics.stepAccuracies[exitStep - 1] ?? 0) * 100).toFixed(1)}%</strong> ပဲ ရပါတယ်။</>
+          )
         ) : (
-          <>Removing <code>x₀</code> reduces peak Imagenette accuracy by 0.5 pts over 8 passes, because 128×128 classification does not require preserving fine spatial layout across dozens of iterations. Section 08 tests the same ablation on 2D mazes, where repeated boundary access is required.</>
+          pick(
+            lang,
+            <>Removing <code>x₀</code> reduces peak Imagenette accuracy by 0.5 pts over 8 passes, because 128×128 classification does not require preserving fine spatial layout across dozens of iterations. Section 08 tests the same ablation on 2D mazes, where repeated boundary access is required.</>,
+            <>128×128 အမျိုးအစားခွဲခြားမှုမှာ pass 8 ခုအတွင်း သေးငယ်တဲ့ spatial ဖွဲ့စည်းပုံကို ဆက်ထိန်းထားဖို့ မလိုတာကြောင့် <code>x₀</code> ကို ဖြုတ်လိုက်ရင် အမြင့်ဆုံး Imagenette accuracy က 0.5 pts ပဲ ကျပါတယ်။ အခန်း 08 မှာတော့ ပုံသေ boundary ကို ထပ်ခါတလဲလဲ ပြန်ကြည့်ဖို့ လိုတဲ့ 2D maze တွေပေါ်မှာ ဒီ ablation ကိုပဲ စမ်းသပ်ထားပါတယ်။</>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

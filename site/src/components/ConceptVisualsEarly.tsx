@@ -3,6 +3,8 @@ import { ArrowDownRight, Check, Layers, RefreshCw, X } from 'lucide-react';
 import { Act1BenchmarksData, Act2MazesData } from '../types/data';
 import { EditorialStage, LiveTakeaway } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
+import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 
 export interface StudyOverviewDiagramProps {
   benchmarks: Act1BenchmarksData | null;
@@ -138,6 +140,7 @@ const MatrixMiniIcon: React.FC<{ family: 'cnn' | 'vit'; regime: 'unrolled' | 'lo
 );
 
 export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benchmarks, mazes }) => {
+  const { lang } = useExplainer();
   const [task, setTask] = useState<StudyTask>('imagenette');
   const [selected, setSelected] = useState<CellId>('cnn-looped');
 
@@ -151,89 +154,114 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
       const cnnRatio = mCnnDeep && mCnnLoop ? (mCnnDeep.params / mCnnLoop.params).toFixed(1) : '3.6';
       const vitRatio = mVitDeep && mVitLoop ? (mVitDeep.params / mVitLoop.params).toFixed(1) : '6.2';
 
+      const cnnDeepAcc = mCnnDeep ? `${(mCnnDeep.bestValAcc * 100).toFixed(1)}%` : '84.4%';
+      const cnnDeepParams = mCnnDeep ? fmtParams(mCnnDeep.params) : '2.92M';
+      const cnnLoopAcc = mCnnLoop ? `${(mCnnLoop.bestValAcc * 100).toFixed(1)}%` : '84.1%';
+      const cnnLoopParams = mCnnLoop ? fmtParams(mCnnLoop.params) : '0.81M';
+      const vitDeepAcc = mVitDeep ? `${(mVitDeep.bestValAcc * 100).toFixed(1)}%` : '79.5%';
+      const vitDeepParams = mVitDeep ? fmtParams(mVitDeep.params) : '3.01M';
+      const vitLoopAcc = mVitLoop ? `${(mVitLoop.bestValAcc * 100).toFixed(1)}%` : '77.4%';
+      const vitLoopParams = mVitLoop ? fmtParams(mVitLoop.params) : '0.48M';
+
       return {
         'cnn-unrolled': {
           id: 'cnn-unrolled',
           family: 'cnn',
           regime: 'unrolled',
-          title: 'Unrolled 8-Layer CNN',
-          subtitle: '8 distinct ConvNeXt blocks · 5×5 DWConv',
+          title: pick(lang, 'Unrolled 8-Layer CNN', '8-Layer Unrolled CNN'),
+          subtitle: pick(lang, '8 distinct ConvNeXt blocks · 5×5 DWConv', 'ConvNeXt block သီးခြား 8 ခု · 5×5 DWConv'),
           accent: PALETTE.deep,
           softBg: 'rgba(71, 85, 105, 0.08)',
           paramsLabel: mCnnDeep ? fmtParams(mCnnDeep.params) : '2.92M',
           metricPrimaryLabel: 'Val Acc',
-          metricPrimaryValue: mCnnDeep ? `${(mCnnDeep.bestValAcc * 100).toFixed(1)}%` : '84.4%',
-          metricSecondary: '8 unique weight sets',
-          summary: `Eight distinct 5×5 ConvNeXt layers on a 16×16 grid reach ${
-            mCnnDeep ? `${(mCnnDeep.bestValAcc * 100).toFixed(1)}%` : '84.4%'
-          } validation accuracy with ${mCnnDeep ? fmtParams(mCnnDeep.params) : '2.92M'} parameters.`,
+          metricPrimaryValue: cnnDeepAcc,
+          metricSecondary: pick(lang, '8 unique weight sets', 'သီးခြား weight 8 စုံ'),
+          summary: pick(
+            lang,
+            `Eight distinct 5×5 ConvNeXt layers on a 16×16 grid reach ${cnnDeepAcc} validation accuracy with ${cnnDeepParams} parameters.`,
+            `16×16 grid ပေါ်က သီးခြား 5×5 ConvNeXt layer 8 ခုဟာ parameter ${cnnDeepParams} နဲ့ validation accuracy ${cnnDeepAcc} ရပါတယ်။`
+          ),
           jumps: [
-            { href: '#sec-fold', label: '01 Shared Weights' },
-            { href: '#sec-kernel', label: '03 Deep vs. Looped Filters' },
-            { href: '#sec-traps', label: '07 Efficiency Frontier' },
+            { href: '#sec-fold', label: pick(lang, '01 Shared Weights', '01 Weight မျှဝေသုံးခြင်း') },
+            { href: '#sec-kernel', label: pick(lang, '03 Deep vs. Looped Filters', '03 Filter ထပ်သုံးခြင်း') },
+            { href: '#sec-traps', label: pick(lang, '07 Efficiency Frontier', '07 Efficiency နဲ့ Ablations') },
           ],
         },
         'cnn-looped': {
           id: 'cnn-looped',
           family: 'cnn',
           regime: 'looped',
-          title: 'Looped 1-Block CNN',
-          subtitle: '1 shared ConvNeXt block × 8 passes · x₀ recall',
+          title: pick(lang, 'Looped 1-Block CNN', '1-Block Looped CNN'),
+          subtitle: pick(lang, '1 shared ConvNeXt block × 8 passes · x₀ recall', 'ConvNeXt block 1 ခုတည်း × 8 passes · x₀ recall'),
           accent: PALETTE.cnn,
           softBg: PALETTE.cnnSoft,
           paramsLabel: mCnnLoop ? fmtParams(mCnnLoop.params) : '0.81M',
           metricPrimaryLabel: 'Val Acc',
-          metricPrimaryValue: mCnnLoop ? `${(mCnnLoop.bestValAcc * 100).toFixed(1)}%` : '84.1%',
-          metricSecondary: `${cnnRatio}× fewer params than unrolled`,
-          summary: `One shared 5×5 block repeated 8 times reaches ${
-            mCnnLoop ? `${(mCnnLoop.bestValAcc * 100).toFixed(1)}%` : '84.1%'
-          } validation accuracy with ${mCnnLoop ? fmtParams(mCnnLoop.params) : '0.81M'} parameters (${cnnRatio}× compression).`,
+          metricPrimaryValue: cnnLoopAcc,
+          metricSecondary: pick(
+            lang,
+            `${cnnRatio}× fewer params than unrolled`,
+            `unrolled ထက် parameter ${cnnRatio}× ပိုနည်း`
+          ),
+          summary: pick(
+            lang,
+            `One shared 5×5 block repeated 8 times reaches ${cnnLoopAcc} validation accuracy with ${cnnLoopParams} parameters (${cnnRatio}× compression).`,
+            `5×5 block တစ်ခုတည်းကို 8 passes ထပ်သုံးတဲ့ model ဟာ parameter ${cnnLoopParams} နဲ့ validation accuracy ${cnnLoopAcc} ရပါတယ် (parameter ${cnnRatio}× ပိုနည်းပါတယ်)။`
+          ),
           jumps: [
-            { href: '#sec-fold', label: '01 Shared Weights' },
-            { href: '#sec-rf', label: '02 Receptive Field' },
-            { href: '#sec-kernel', label: '03 Repeated Filters' },
-            { href: '#sec-extrapolation', label: '06 Extrapolation' },
+            { href: '#sec-fold', label: pick(lang, '01 Shared Weights', '01 Weight မျှဝေသုံးခြင်း') },
+            { href: '#sec-rf', label: pick(lang, '02 Receptive Field', '02 Receptive Field') },
+            { href: '#sec-kernel', label: pick(lang, '03 Repeated Filters', '03 Filter ထပ်သုံးခြင်း') },
+            { href: '#sec-extrapolation', label: pick(lang, '06 Extrapolation', '06 Depth Extrapolation') },
           ],
         },
         'vit-unrolled': {
           id: 'vit-unrolled',
           family: 'vit',
           regime: 'unrolled',
-          title: 'Unrolled 8-Layer ViT',
-          subtitle: '8 distinct attention blocks · 256 patches',
+          title: pick(lang, 'Unrolled 8-Layer ViT', '8-Layer Unrolled ViT'),
+          subtitle: pick(lang, '8 distinct attention blocks · 256 patches', 'attention block သီးခြား 8 ခု · 256 patches'),
           accent: PALETTE.deep,
           softBg: 'rgba(71, 85, 105, 0.08)',
           paramsLabel: mVitDeep ? fmtParams(mVitDeep.params) : '3.01M',
           metricPrimaryLabel: 'Val Acc',
-          metricPrimaryValue: mVitDeep ? `${(mVitDeep.bestValAcc * 100).toFixed(1)}%` : '79.5%',
-          metricSecondary: '8 unique Q/K/V stacks',
-          summary: `Eight distinct self-attention blocks over 16×16 patches reach ${
-            mVitDeep ? `${(mVitDeep.bestValAcc * 100).toFixed(1)}%` : '79.5%'
-          } validation accuracy with ${mVitDeep ? fmtParams(mVitDeep.params) : '3.01M'} parameters.`,
+          metricPrimaryValue: vitDeepAcc,
+          metricSecondary: pick(lang, '8 unique Q/K/V stacks', 'သီးခြား Q/K/V 8 စုံ'),
+          summary: pick(
+            lang,
+            `Eight distinct self-attention blocks over 16×16 patches reach ${vitDeepAcc} validation accuracy with ${vitDeepParams} parameters.`,
+            `16×16 patch တွေပေါ်က သီးခြား self-attention block 8 ခုဟာ parameter ${vitDeepParams} နဲ့ validation accuracy ${vitDeepAcc} ရပါတယ်။`
+          ),
           jumps: [
-            { href: '#sec-fold', label: '01 Shared Weights' },
-            { href: '#sec-traps', label: '07 Efficiency Frontier' },
+            { href: '#sec-fold', label: pick(lang, '01 Shared Weights', '01 Weight မျှဝေသုံးခြင်း') },
+            { href: '#sec-traps', label: pick(lang, '07 Efficiency Frontier', '07 Efficiency နဲ့ Ablations') },
           ],
         },
         'vit-looped': {
           id: 'vit-looped',
           family: 'vit',
           regime: 'looped',
-          title: 'Looped 1-Block ViT',
-          subtitle: '1 shared attention block × 8 passes · 6 heads',
+          title: pick(lang, 'Looped 1-Block ViT', '1-Block Looped ViT'),
+          subtitle: pick(lang, '1 shared attention block × 8 passes · 6 heads', 'attention block 1 ခုတည်း × 8 passes · 6 heads'),
           accent: PALETTE.vit,
           softBg: PALETTE.vitSoft,
           paramsLabel: mVitLoop ? fmtParams(mVitLoop.params) : '0.48M',
           metricPrimaryLabel: 'Val Acc',
-          metricPrimaryValue: mVitLoop ? `${(mVitLoop.bestValAcc * 100).toFixed(1)}%` : '77.4%',
-          metricSecondary: `${vitRatio}× fewer params than unrolled`,
-          summary: `One shared 6-head attention block repeated 8 times reaches ${
-            mVitLoop ? `${(mVitLoop.bestValAcc * 100).toFixed(1)}%` : '77.4%'
-          } with ${mVitLoop ? fmtParams(mVitLoop.params) : '0.48M'} parameters (${vitRatio}× compression, 91.9% of weights inside the shared block).`,
+          metricPrimaryValue: vitLoopAcc,
+          metricSecondary: pick(
+            lang,
+            `${vitRatio}× fewer params than unrolled`,
+            `unrolled ထက် parameter ${vitRatio}× ပိုနည်း`
+          ),
+          summary: pick(
+            lang,
+            `One shared 6-head attention block repeated 8 times reaches ${vitLoopAcc} with ${vitLoopParams} parameters (${vitRatio}× compression, 91.9% of weights inside the shared block).`,
+            `6-head attention block တစ်ခုတည်းကို 8 passes ထပ်သုံးတဲ့ model ဟာ parameter ${vitLoopParams} နဲ့ ${vitLoopAcc} ရပါတယ် (parameter ${vitRatio}× ချွေတာနိုင်ပြီး weight တွေရဲ့ 91.9% က block တစ်ခုတည်းထဲမှာ ရှိပါတယ်)။`
+          ),
           jumps: [
-            { href: '#sec-rf', label: '02 Receptive Field' },
-            { href: '#sec-microscope', label: '04 CNN vs. ViT' },
-            { href: '#sec-surgery', label: '05 Live Interventions' },
+            { href: '#sec-rf', label: pick(lang, '02 Receptive Field', '02 Receptive Field') },
+            { href: '#sec-microscope', label: pick(lang, '04 CNN vs. ViT', '04 CNN နဲ့ ViT') },
+            { href: '#sec-surgery', label: pick(lang, '05 Live Interventions', '05 လက်တွေ့ ဝင်ရောက်စမ်းခြင်း') },
           ],
         },
       };
@@ -255,58 +283,74 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
     const vit19 = bestMazeAcc(mazes, 'maze_vit_looped', '19x19');
     const vit25 = bestMazeAcc(mazes, 'maze_vit_looped', '25x25');
 
+    const mzNormParams = mzNorm ? fmtParams(mzNorm.params) : '2.28M';
+    const mzNorm19 = norm19 ? (norm19.acc * 100).toFixed(1) : '68.5';
+    const mzNorm25 = norm25 ? (norm25.acc * 100).toFixed(1) : '27.0';
+    const mzLoopParams = mzLoop ? fmtParams(mzLoop.params) : '133K';
+    const mzLoop19 = loop19 ? (loop19.acc * 100).toFixed(1) : '92.5';
+    const mzLoop25 = loop25 ? (loop25.acc * 100).toFixed(1) : '66.5';
+    const mzVitParams = mzVit ? fmtParams(mzVit.params) : '52K';
+    const mzVit13 = vit13 ? (vit13.acc * 100).toFixed(1) : '2.0';
+
     return {
       'cnn-unrolled': {
         id: 'cnn-unrolled',
         family: 'cnn',
         regime: 'unrolled',
-        title: 'Unrolled 20-Layer Maze CNN',
-        subtitle: 'Fixed 20 distinct 3×3 residual layers',
+        title: pick(lang, 'Unrolled 20-Layer Maze CNN', '20-Layer Unrolled Maze CNN'),
+        subtitle: pick(lang, 'Fixed 20 distinct 3×3 residual layers', 'သီးခြား 3×3 residual layer 20 ခု (အသေ)'),
         accent: PALETTE.deep,
         softBg: 'rgba(71, 85, 105, 0.08)',
-        paramsLabel: mzNorm ? fmtParams(mzNorm.params) : '2.28M',
+        paramsLabel: mzNormParams,
         metricPrimaryLabel: '13→19→25',
         metricPrimaryValue: `${norm13 ? (norm13.acc * 100).toFixed(0) : '100'}% → ${norm19 ? (norm19.acc * 100).toFixed(1) : '68.5'}% → ${norm25 ? (norm25.acc * 100).toFixed(0) : '27'}%`,
-        metricSecondary: 'Fixed at 20 layers',
-        summary: `The 20-layer unrolled CNN (${mzNorm ? fmtParams(mzNorm.params) : '2.28M'} params) solves 13×13 mazes at 100%, then drops to ${
-          norm19 ? (norm19.acc * 100).toFixed(1) : '68.5'
-        }% on 19×19 and ${norm25 ? (norm25.acc * 100).toFixed(1) : '27.0'}% on 25×25 because depth is fixed.`,
-        jumps: [{ href: '#sec-mazes', label: '08 2D Maze Solver' }],
+        metricSecondary: pick(lang, 'Fixed at 20 layers', 'layer 20 ခုနဲ့ ကန့်သတ်ထား'),
+        summary: pick(
+          lang,
+          `The 20-layer unrolled CNN (${mzNormParams} params) solves 13×13 mazes at 100%, then drops to ${mzNorm19}% on 19×19 and ${mzNorm25}% on 25×25 because depth is fixed.`,
+          `20-layer unrolled CNN (${mzNormParams} params) ဟာ 13×13 maze တွေကို 100% ဖြေရှင်းနိုင်ပေမဲ့ layer အရေအတွက် အသေဖြစ်နေလို့ 19×19 မှာ ${mzNorm19}% နဲ့ 25×25 မှာ ${mzNorm25}% အထိ ကျဆင်းသွားပါတယ်။`
+        ),
+        jumps: [{ href: '#sec-mazes', label: pick(lang, '08 2D Maze Solver', '08 2D Maze ဖြေရှင်းခြင်း') }],
       },
       'cnn-looped': {
         id: 'cnn-looped',
         family: 'cnn',
         regime: 'looped',
-        title: 'Looped Recall Maze CNN',
-        subtitle: '1 shared 3×3 block × T passes (trained to 20)',
+        title: pick(lang, 'Looped Recall Maze CNN', 'Looped Recall Maze CNN'),
+        subtitle: pick(lang, '1 shared 3×3 block × T passes (trained to 20)', 'မျှဝေသုံး 3×3 block 1 ခု × T passes (20 အထိ လေ့ကျင့်)'),
         accent: PALETTE.cnn,
         softBg: PALETTE.cnnSoft,
-        paramsLabel: mzLoop ? fmtParams(mzLoop.params) : '133K',
+        paramsLabel: mzLoopParams,
         metricPrimaryLabel: '13→19→25',
         metricPrimaryValue: `${loop13 ? (loop13.acc * 100).toFixed(0) : '100'}% → ${loop19 ? (loop19.acc * 100).toFixed(1) : '92.5'}% → ${loop25 ? (loop25.acc * 100).toFixed(1) : '66.5'}%`,
-        metricSecondary: '17× fewer params, variable T',
-        summary: `The single-block looped CNN (${mzLoop ? fmtParams(mzLoop.params) : '133K'} params) allocates extra passes at test time (T = 40 on 19×19, T = 80 on 25×25) to reach ${
-          loop19 ? (loop19.acc * 100).toFixed(1) : '92.5'
-        }% on 19×19 and ${loop25 ? (loop25.acc * 100).toFixed(1) : '66.5'}% on 25×25.`,
-        jumps: [{ href: '#sec-mazes', label: '08 2D Maze Solver' }],
+        metricSecondary: pick(lang, '17× fewer params, variable T', 'parameter 17× ပိုနည်း၊ T ပြောင်းနိုင်'),
+        summary: pick(
+          lang,
+          `The single-block looped CNN (${mzLoopParams} params) allocates extra passes at test time (T = 40 on 19×19, T = 80 on 25×25) to reach ${mzLoop19}% on 19×19 and ${mzLoop25}% on 25×25.`,
+          `block တစ်ခုတည်းပါတဲ့ looped CNN (${mzLoopParams} params) ဟာ စမ်းသပ်ချိန်မှာ pass အရေအတွက် ထပ်တိုးပြီး (19×19 အတွက် T = 40၊ 25×25 အတွက် T = 80) 19×19 မှာ ${mzLoop19}% နဲ့ 25×25 မှာ ${mzLoop25}% ရပါတယ်။`
+        ),
+        jumps: [{ href: '#sec-mazes', label: pick(lang, '08 2D Maze Solver', '08 2D Maze ဖြေရှင်းခြင်း') }],
       },
       'vit-unrolled': {
         id: 'vit-unrolled',
         family: 'vit',
         regime: 'unrolled',
-        title: 'Unrolled Maze ViT',
-        subtitle: 'Not evaluated on variable-size mazes',
+        title: pick(lang, 'Unrolled Maze ViT', 'Unrolled Maze ViT'),
+        subtitle: pick(lang, 'Not evaluated on variable-size mazes', 'အရွယ်အစားပြောင်း maze တွေမှာ စမ်းမထားပါ'),
         accent: PALETTE.inkMuted,
         softBg: PALETTE.surfaceSubtle,
         paramsLabel: 'n/a',
-        metricPrimaryLabel: 'Status',
-        metricPrimaryValue: 'Omitted',
-        metricSecondary: 'Fixed token sequence length',
-        summary:
+        metricPrimaryLabel: pick(lang, 'Status', 'အခြေအနေ'),
+        metricPrimaryValue: pick(lang, 'Omitted', 'ချန်လှပ်ထား'),
+        metricSecondary: pick(lang, 'Fixed token sequence length', 'token အရေအတွက် အသေ'),
+        summary: pick(
+          lang,
           'An unrolled ViT is fixed in both depth and token grid size. Section 08 tests the looped ViT directly against both local CNNs across 9×9 through 31×31 mazes.',
+          'unrolled ViT ဟာ depth ရော token grid အရွယ်အစားပါ အသေဖြစ်နေပါတယ်။ အခန်း 08 မှာ 9×9 ကနေ 31×31 အထိ maze တွေပေါ် looped ViT ကို CNN နှစ်မျိုးနဲ့ တိုက်ရိုက် နှိုင်းယှဉ်ထားပါတယ်။'
+        ),
         jumps: [
-          { href: '#sec-mazes', label: '08 2D Maze Solver' },
-          { href: '#sec-rf', label: '02 Receptive Field' },
+          { href: '#sec-mazes', label: pick(lang, '08 2D Maze Solver', '08 2D Maze ဖြေရှင်းခြင်း') },
+          { href: '#sec-rf', label: pick(lang, '02 Receptive Field', '02 Receptive Field') },
         ],
         notEvaluated: true,
       },
@@ -314,21 +358,23 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
         id: 'vit-looped',
         family: 'vit',
         regime: 'looped',
-        title: 'Looped Maze ViT',
-        subtitle: '1 shared attention block × T passes',
+        title: pick(lang, 'Looped Maze ViT', 'Looped Maze ViT'),
+        subtitle: pick(lang, '1 shared attention block × T passes', 'မျှဝေသုံး attention block 1 ခု × T passes'),
         accent: PALETTE.vit,
         softBg: PALETTE.vitSoft,
-        paramsLabel: mzVit ? fmtParams(mzVit.params) : '52K',
+        paramsLabel: mzVitParams,
         metricPrimaryLabel: '13→19→25',
         metricPrimaryValue: `${vit13 ? (vit13.acc * 100).toFixed(1) : '2.0'}% → ${vit19 ? (vit19.acc * 100).toFixed(1) : '0.0'}% → ${vit25 ? (vit25.acc * 100).toFixed(1) : '0.0'}%`,
-        metricSecondary: '0.0% on larger grids',
-        summary: `The looped ViT (${mzVit ? fmtParams(mzVit.params) : '52K'} params) reaches ${
-          vit13 ? (vit13.acc * 100).toFixed(1) : '2.0'
-        }% exact path accuracy on 13×13 and 0.0% on 19×19 and 25×25 when token count changes.`,
-        jumps: [{ href: '#sec-mazes', label: '08 2D Maze Solver' }],
+        metricSecondary: pick(lang, '0.0% on larger grids', 'ပိုကြီးတဲ့ grid တွေမှာ 0.0%'),
+        summary: pick(
+          lang,
+          `The looped ViT (${mzVitParams} params) reaches ${mzVit13}% exact path accuracy on 13×13 and 0.0% on 19×19 and 25×25 when token count changes.`,
+          `looped ViT (${mzVitParams} params) ဟာ 13×13 မှာ လမ်းကြောင်းတိကျမှု ${mzVit13}% ပဲ ရပြီး token အရေအတွက် ပြောင်းသွားတဲ့ 19×19 နဲ့ 25×25 မှာ 0.0% ဖြစ်သွားပါတယ်။`
+        ),
+        jumps: [{ href: '#sec-mazes', label: pick(lang, '08 2D Maze Solver', '08 2D Maze ဖြေရှင်းခြင်း') }],
       },
     };
-  }, [task, benchmarks, mazes]);
+  }, [task, benchmarks, mazes, lang]);
 
   const activeCell = cells[selected];
 
@@ -394,10 +440,10 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
   return (
     <EditorialStage
       id="fig-study-overview"
-      label="Study Matrix"
-      title="2×2 Architecture Grid Across Two Benchmarks"
+      label={pick(lang, 'Study Matrix', 'လေ့လာမှု ဇယား')}
+      title={pick(lang, '2×2 Architecture Grid Across Two Benchmarks', 'Benchmark နှစ်ခုပေါ်က 2×2 Architecture ဇယား')}
       controls={
-        <div className="seg-group" role="tablist" aria-label="Benchmark selector">
+        <div className="seg-group" role="tablist" aria-label={pick(lang, 'Benchmark selector', 'Benchmark ရွေးချယ်ရန်')}>
           <button
             type="button"
             role="tab"
@@ -414,11 +460,15 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
             className={`seg-btn ${task === 'mazes' ? 'active' : ''}`}
             onClick={() => setTask('mazes')}
           >
-            2D Mazes (13×13 → 25×25)
+            {pick(lang, '2D Mazes (13×13 → 25×25)', '2D Maze တွေ (13×13 → 25×25)')}
           </button>
         </div>
       }
-      caption="Select any cell to inspect its checkpoint parameter count, measured validation accuracy, and direct section links. Both tasks pair local convolutions against global self-attention across unrolled and weight-tied depth."
+      caption={pick(
+        lang,
+        'Select any cell to inspect its checkpoint parameter count, measured validation accuracy, and direct section links. Both tasks pair local convolutions against global self-attention across unrolled and weight-tied depth.',
+        'အကွက်တစ်ခုချင်းကို နှိပ်ပြီး parameter အရေအတွက်၊ တိုင်းတာထားတဲ့ validation accuracy နဲ့ သက်ဆိုင်ရာ အခန်းလင့်ခ်တွေကို ကြည့်နိုင်ပါတယ်။ စမ်းသပ်ချက် နှစ်ခုလုံးမှာ local convolution နဲ့ global self-attention ကို unrolled နဲ့ weight-tied depth နှစ်မျိုးလုံးနဲ့ နှိုင်းယှဉ်ထားပါတယ်။'
+      )}
     >
       {/* Column Legend Strip */}
       <div
@@ -428,21 +478,25 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
           marginBottom: 10,
           paddingBottom: 6,
           borderBottom: `1px solid ${PALETTE.border}`,
-          fontFamily: 'var(--font-mono)',
+          fontFamily: lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)',
           fontSize: 10.2,
           fontWeight: 600,
-          textTransform: 'uppercase',
-          letterSpacing: '0.07em',
+          textTransform: lang === 'my' ? 'none' : 'uppercase',
+          letterSpacing: lang === 'my' ? 0 : '0.07em',
           color: PALETTE.inkMuted,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Layers size={12} color={PALETTE.deep} />
-          <span>{task === 'imagenette' ? 'Column A: Unrolled 8-Layer Stack' : 'Column A: Unrolled 20-Layer Stack'}</span>
+          <span>
+            {task === 'imagenette'
+              ? pick(lang, 'Column A: Unrolled 8-Layer Stack', 'ကော်လံ A: 8-Layer Unrolled Stack')
+              : pick(lang, 'Column A: Unrolled 20-Layer Stack', 'ကော်လံ A: 20-Layer Unrolled Stack')}
+          </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <RefreshCw size={12} color={PALETTE.cnn} />
-          <span>Column B: Looped 1-Block (Shared Weights)</span>
+          <span>{pick(lang, 'Column B: Looped 1-Block (Shared Weights)', 'ကော်လံ B: 1-Block Looped (Weight မျှဝေသုံး)')}</span>
         </div>
       </div>
 
@@ -453,17 +507,21 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            fontFamily: 'var(--font-mono)',
+            fontFamily: lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)',
             fontSize: 10.4,
             fontWeight: 600,
             color: PALETTE.cnn,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
+            textTransform: lang === 'my' ? 'none' : 'uppercase',
+            letterSpacing: lang === 'my' ? 0 : '0.06em',
             marginBottom: 6,
           }}
         >
           <span className="legend-dot" style={{ background: PALETTE.cnn, marginRight: 0 }} />
-          <span>{task === 'imagenette' ? 'Row 1 · Local CNN (5×5 Depthwise)' : 'Row 1 · Local CNN (3×3 Residual)'}</span>
+          <span>
+            {task === 'imagenette'
+              ? pick(lang, 'Row 1 · Local CNN (5×5 Depthwise)', 'အတန်း 1 · Local CNN (5×5 Depthwise)')
+              : pick(lang, 'Row 1 · Local CNN (3×3 Residual)', 'အတန်း 1 · Local CNN (3×3 Residual)')}
+          </span>
         </div>
         <div className="grid-2" style={{ gap: 14 }}>
           {renderCell(cells['cnn-unrolled'])}
@@ -478,17 +536,17 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            fontFamily: 'var(--font-mono)',
+            fontFamily: lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)',
             fontSize: 10.4,
             fontWeight: 600,
             color: PALETTE.vit,
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
+            textTransform: lang === 'my' ? 'none' : 'uppercase',
+            letterSpacing: lang === 'my' ? 0 : '0.06em',
             marginBottom: 6,
           }}
         >
           <span className="legend-dot" style={{ background: PALETTE.vit, marginRight: 0 }} />
-          <span>Row 2 · Global ViT (Self-Attention)</span>
+          <span>{pick(lang, 'Row 2 · Global ViT (Self-Attention)', 'အတန်း 2 · Global ViT (Self-Attention)')}</span>
         </div>
         <div className="grid-2" style={{ gap: 14 }}>
           {renderCell(cells['vit-unrolled'])}
@@ -530,13 +588,18 @@ export const StudyOverviewDiagram: React.FC<StudyOverviewDiagramProps> = ({ benc
 type ShapeMode = 'forward' | 'feedback' | 'stage-loop';
 
 export const TensorShapeLoopVisual: React.FC = () => {
+  const { lang } = useExplainer();
   const [mode, setMode] = useState<ShapeMode>('feedback');
 
   return (
     <EditorialStage
       id="fig-tensor-shape"
-      label="Tensor Geometry"
-      title="Isotropic 16×16×192 vs. Pyramidal 32→16→8 Feedback Paths"
+      label={pick(lang, 'Tensor Geometry', 'Tensor ပုံသဏ္ဌာန်')}
+      title={pick(
+        lang,
+        'Isotropic 16×16×192 vs. Pyramidal 32→16→8 Feedback Paths',
+        'Isotropic 16×16×192 နဲ့ Pyramidal 32→16→8 ပြန်ပတ်လမ်းကြောင်းများ'
+      )}
       controls={
         <div className="ctrl-row">
           <button
@@ -544,31 +607,37 @@ export const TensorShapeLoopVisual: React.FC = () => {
             className={`chip-btn ${mode === 'forward' ? 'active' : ''}`}
             onClick={() => setMode('forward')}
           >
-            Forward pass
+            {pick(lang, 'Forward pass', 'Forward pass (တစ်ဆင့်ချင်း)')}
           </button>
           <button
             type="button"
             className={`chip-btn ${mode === 'feedback' ? 'primary' : ''}`}
             onClick={() => setMode('feedback')}
           >
-            <RefreshCw size={11} /> Feed output back into input
+            <RefreshCw size={11} /> {pick(lang, 'Feed output back into input', 'Output ကို ပြန်သွင်း')}
           </button>
           <button
             type="button"
             className={`chip-btn ${mode === 'stage-loop' ? 'recall-active' : ''}`}
             onClick={() => setMode('stage-loop')}
           >
-            Loop inside each stage
+            {pick(lang, 'Loop inside each stage', 'Stage အလိုက် loop ပတ်')}
           </button>
         </div>
       }
-      caption="A single shared block can only consume its own output when spatial height, spatial width, and channel count stay unchanged. Pyramidal networks must either project shapes back or loop separately within each resolution stage."
+      caption={pick(
+        lang,
+        'A single shared block can only consume its own output when spatial height, spatial width, and channel count stay unchanged. Pyramidal networks must either project shapes back or loop separately within each resolution stage.',
+        'Shared block တစ်ခုတည်းက သူ့ output ကို ပြန်လက်ခံဖို့ အမြင့်၊ အကျယ် နဲ့ channel အရေအတွက် မပြောင်းဘဲ တူညီနေရပါတယ်။ Pyramidal network တွေကတော့ shape ပြန်ပြောင်းတာ ဒါမှမဟုတ် resolution stage တစ်ခုချင်းအလိုက် သီးခြား loop ပတ်တာ လုပ်ရပါတယ်။'
+      )}
     >
       <div className="grid-2" style={{ gap: 20, alignItems: 'start' }}>
         {/* Left: Isotropic 16x16x192 */}
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
-            <strong style={{ fontSize: 13.2, color: PALETTE.cnn }}>Isotropic Grid (16×16×192)</strong>
+            <strong style={{ fontSize: 13.2, color: PALETTE.cnn }}>
+              {pick(lang, 'Isotropic Grid (16×16×192)', 'Isotropic Grid (16×16×192)')}
+            </strong>
             <span
               style={{
                 display: 'inline-flex',
@@ -582,10 +651,10 @@ export const TensorShapeLoopVisual: React.FC = () => {
             >
               {mode !== 'forward' && <Check size={12} />}
               {mode === 'forward'
-                ? 'constant shape'
+                ? pick(lang, 'constant shape', 'shape မပြောင်း')
                 : mode === 'feedback'
-                  ? 'Shapes match: loop valid'
-                  : 'Single stage (1 block × 8)'}
+                  ? pick(lang, 'Shapes match: loop valid', 'shape တူ: loop ပတ်လို့ရ')
+                  : pick(lang, 'Single stage (1 block × 8)', 'stage 1 ခုတည်း (1 block × 8)')}
             </span>
           </div>
 
@@ -600,7 +669,11 @@ export const TensorShapeLoopVisual: React.FC = () => {
               borderRadius: 6,
             }}
             role="img"
-            aria-label="Isotropic 16 by 16 by 192 tensor shape diagram"
+            aria-label={pick(
+              lang,
+              'Isotropic 16 by 16 by 192 tensor shape diagram',
+              'Isotropic 16×16×192 tensor shape ပုံ'
+            )}
           >
             <defs>
               <marker id="iso-arrow-ink" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
@@ -716,10 +789,25 @@ export const TensorShapeLoopVisual: React.FC = () => {
             )}
 
             {/* Footer readout inside SVG */}
-            <text x={210} y={204} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={10.2} fill={PALETTE.inkSecondary}>
+            <text
+              x={210}
+              y={204}
+              textAnchor="middle"
+              fontFamily={lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)'}
+              fontSize={lang === 'my' ? 9.6 : 10.2}
+              fill={PALETTE.inkSecondary}
+            >
               {mode === 'forward'
-                ? 'Uniform 16×16 spatial grid throughout the network'
-                : 'Same shape at every pass: 1 shared block runs 8 times (0.81M params)'}
+                ? pick(
+                    lang,
+                    'Uniform 16×16 spatial grid throughout the network',
+                    'network တစ်လျှောက် 16×16 grid တစ်မျိုးတည်း ဖြစ်နေတယ်'
+                  )
+                : pick(
+                    lang,
+                    'Same shape at every pass: 1 shared block runs 8 times (0.81M params)',
+                    'shape တူလို့ 1 block × 8 passes လည်နိုင်တယ် (0.81M)'
+                  )}
             </text>
           </svg>
         </div>
@@ -744,10 +832,10 @@ export const TensorShapeLoopVisual: React.FC = () => {
               {mode === 'feedback' && <X size={12} />}
               {mode === 'stage-loop' && <Check size={12} />}
               {mode === 'forward'
-                ? '3 resolution stages'
+                ? pick(lang, '3 resolution stages', 'resolution stage 3 ခု')
                 : mode === 'feedback'
-                  ? 'Mismatch: 8×8 ≠ 32×32'
-                  : '3 stage loops (×4 each)'}
+                  ? pick(lang, 'Mismatch: 8×8 ≠ 32×32', 'မတူပါ: 8×8 ≠ 32×32')
+                  : pick(lang, '3 stage loops (×4 each)', 'stage 3 ခု (တစ်ခုချင်း ×4)')}
             </span>
           </div>
 
@@ -762,7 +850,11 @@ export const TensorShapeLoopVisual: React.FC = () => {
               borderRadius: 6,
             }}
             role="img"
-            aria-label="Pyramidal 32 to 16 to 8 tensor shape diagram"
+            aria-label={pick(
+              lang,
+              'Pyramidal 32 to 16 to 8 tensor shape diagram',
+              'Pyramidal 32→16→8 tensor shape ပုံ'
+            )}
           >
             <defs>
               <marker id="pyr-arrow-ink" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
@@ -902,12 +994,31 @@ export const TensorShapeLoopVisual: React.FC = () => {
               </g>
             )}
 
-            <text x={210} y={204} textAnchor="middle" fontFamily="var(--font-mono)" fontSize={10.2} fill={mode === 'feedback' ? PALETTE.danger : PALETTE.inkSecondary}>
+            <text
+              x={210}
+              y={204}
+              textAnchor="middle"
+              fontFamily={lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)'}
+              fontSize={lang === 'my' ? 9.6 : 10.2}
+              fill={mode === 'feedback' ? PALETTE.danger : PALETTE.inkSecondary}
+            >
               {mode === 'forward'
-                ? 'Spatial grid shrinks (32→16→8) while channels double (64→128→256)'
+                ? pick(
+                    lang,
+                    'Spatial grid shrinks (32→16→8) while channels double (64→128→256)',
+                    '32→16→8 သေးသွားပြီး channel 64→128→256 တိုးတယ်'
+                  )
                 : mode === 'feedback'
-                  ? 'Global feedback fails: Stage 3 (8×8×256) cannot feed Stage 1 (32×32×64)'
-                  : 'Per-stage looped ResNet: 3 separate blocks × 4 passes (2.10M params, 80.0%)'}
+                  ? pick(
+                      lang,
+                      'Global feedback fails: Stage 3 (8×8×256) cannot feed Stage 1 (32×32×64)',
+                      'မရ: 8×8×256 ကို 32×32×64 ထဲ မသွင်းနိုင်ဘူး'
+                    )
+                  : pick(
+                      lang,
+                      'Per-stage looped ResNet: 3 separate blocks × 4 passes (2.10M params, 80.0%)',
+                      'stage အလိုက် block 3 ခု × 4 passes (2.10M, 80.0%)'
+                    )}
             </text>
           </svg>
         </div>
@@ -915,17 +1026,35 @@ export const TensorShapeLoopVisual: React.FC = () => {
 
       <LiveTakeaway tone={mode === 'feedback' ? 'danger' : mode === 'stage-loop' ? 'viridian' : 'blue'}>
         {mode === 'forward' ? (
-          <>
-            Isotropic models keep a fixed <strong>16×16×192</strong> tensor throughout the trunk, whereas pyramidal ResNets halve height and width twice (<strong>32→16→8</strong>) while doubling channels from 64 to 256. Click <strong>Feed output back into input</strong> to test whole-network weight tying.
-          </>
+          pick(
+            lang,
+            <>
+              Isotropic models keep a fixed <strong>16×16×192</strong> tensor throughout the trunk, whereas pyramidal ResNets halve height and width twice (<strong>32→16→8</strong>) while doubling channels from 64 to 256. Click <strong>Feed output back into input</strong> to test whole-network weight tying.
+            </>,
+            <>
+              Isotropic model တွေဟာ network တစ်လျှောက် <strong>16×16×192</strong> shape အတိုင်း ထားပါတယ်။ Pyramidal ResNet ကတော့ အမြင့်နဲ့ အကျယ်ကို နှစ်ခါထက်ဝက်လျှော့ပြီး (<strong>32→16→8</strong>) channel တွေကို 64 ကနေ 256 အထိ နှစ်ဆတိုးသွားပါတယ်။ Whole-network weight tying စမ်းကြည့်ဖို့ <strong>Output ကို ပြန်သွင်း</strong> ကို နှိပ်ကြည့်ပါ။
+            </>
+          )
         ) : mode === 'feedback' ? (
-          <>
-            Feeding the final output straight back to the first block works on the <strong>isotropic 16×16×192</strong> grid (1 shared block, <strong>0.81M</strong> params, <strong>84.1%</strong> val acc). On a pyramidal ResNet, Stage 3 (<strong>8×8×256</strong>) conflicts with Stage 1 (<strong>32×32×64</strong>) in both spatial resolution and channel count.
-          </>
+          pick(
+            lang,
+            <>
+              Feeding the final output straight back to the first block works on the <strong>isotropic 16×16×192</strong> grid (1 shared block, <strong>0.81M</strong> params, <strong>84.1%</strong> val acc). On a pyramidal ResNet, Stage 3 (<strong>8×8×256</strong>) conflicts with Stage 1 (<strong>32×32×64</strong>) in both spatial resolution and channel count.
+            </>,
+            <>
+              နောက်ဆုံး output ကို ပထမဆုံး block ထဲ တိုက်ရိုက် ပြန်သွင်းတာဟာ <strong>isotropic 16×16×192</strong> grid ပေါ်မှာ အလုပ်ဖြစ်ပါတယ် (1 shared block၊ <strong>0.81M</strong> params၊ <strong>84.1%</strong> val acc)။ Pyramidal ResNet မှာတော့ Stage 3 (<strong>8×8×256</strong>) နဲ့ Stage 1 (<strong>32×32×64</strong>) ဟာ resolution ရော channel အရေအတွက်ပါ မတူညီပါဘူး။
+            </>
+          )
         ) : (
-          <>
-            Looping <strong>4 times inside each resolution stage</strong> avoids the shape mismatch, since each stage repeats a block at its own fixed resolution (32×32, 16×16, or 8×8). That still requires three separate weight blocks (<strong>2.10M</strong> params, <strong>80.0%</strong> val acc); toggle <strong>Add Pyramidal ResNet</strong> in Figure 2 below to compare its receptive field growth.
-          </>
+          pick(
+            lang,
+            <>
+              Looping <strong>4 times inside each resolution stage</strong> avoids the shape mismatch, since each stage repeats a block at its own fixed resolution (32×32, 16×16, or 8×8). That still requires three separate weight blocks (<strong>2.10M</strong> params, <strong>80.0%</strong> val acc); toggle <strong>Add Pyramidal ResNet</strong> in Figure 2 below to compare its receptive field growth.
+            </>,
+            <>
+              <strong>Resolution stage တစ်ခုချင်းအတွင်း 4 ကြိမ် loop ပတ်ရင်</strong> shape မတူတဲ့ ပြဿနာကို ရှောင်နိုင်ပါတယ် (32×32၊ 16×16၊ 8×8 အလိုက် သီးခြားစီ)။ ဒါပေမဲ့ သီးခြား weight block 3 ခု လိုအပ်နေဆဲဖြစ်ပြီး (<strong>2.10M</strong> params၊ <strong>80.0%</strong> val acc)၊ အောက်က Figure 2 မှာ <strong>Pyramidal ResNet ထည့်ပါ</strong> ကို ဖွင့်ပြီး receptive field ကြီးထွားပုံကို နှိုင်းယှဉ်နိုင်ပါတယ်။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

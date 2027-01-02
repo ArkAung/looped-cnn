@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pause, Play, RotateCcw, Shuffle } from 'lucide-react';
 import { EditorialStage, LiveTakeaway } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
+import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 
 interface Vec2 {
   x: number;
@@ -78,6 +80,7 @@ function buildTrajectories(maxT = 24): {
 }
 
 export const RayDriftVectorVisual: React.FC<{}> = () => {
+  const { lang } = useExplainer();
   const [step, setStep] = useState(12);
   const [playing, setPlaying] = useState(false);
 
@@ -188,8 +191,15 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
           <text x={pad.l - 6} y={H - pad.b + 14} textAnchor="end" fontSize={9.2} fill={PALETTE.inkMuted} fontFamily="var(--font-mono)">
             0
           </text>
-          <text x={pad.l + (W - pad.l - pad.r) / 2} y={H - 4} textAnchor="middle" fontSize={9.8} fill={PALETTE.inkSecondary}>
-            State coordinate h₁ (dashed rings mark constant ‖h‖₂)
+          <text
+            x={pad.l + (W - pad.l - pad.r) / 2}
+            y={H - 4}
+            textAnchor="middle"
+            fontFamily={lang === 'my' ? 'var(--font-my)' : undefined}
+            fontSize={9.8}
+            fill={PALETTE.inkSecondary}
+          >
+            {pick(lang, 'State coordinate h₁ (dashed rings mark constant ‖h‖₂)', 'h₁ (စက်ဝိုင်း = ‖h‖₂ ကိန်းသေ)')}
           </text>
 
           {/* Origin marker */}
@@ -275,9 +285,9 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
 
           {/* Current step label */}
           <text
-            x={sx(cur.pt.x) > W - pad.r - 46 ? sx(cur.pt.x) - 10 : sx(cur.pt.x) + 8}
-            y={Math.max(pad.t + 12, sy(cur.pt.y) - 8)}
-            textAnchor={sx(cur.pt.x) > W - pad.r - 46 ? 'end' : 'start'}
+            x={(showFixedStar && step >= 8) || sx(cur.pt.x) > W - pad.r - 46 ? sx(cur.pt.x) - 10 : sx(cur.pt.x) + 8}
+            y={Math.max(pad.t + 12, sy(cur.pt.y) - 6)}
+            textAnchor={(showFixedStar && step >= 8) || sx(cur.pt.x) > W - pad.r - 46 ? 'end' : 'start'}
             fontSize={10}
             fontWeight={600}
             fill={deltaAccent}
@@ -331,8 +341,12 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
   return (
     <EditorialStage
       id="fig-ray-drift"
-      label="Concept 6A"
-      title="Geometry of the 1/t Illusion: Fixed-Point Contraction vs. Linear Ray Drift"
+      label={pick(lang, 'Concept 6A', 'Concept 6A')}
+      title={pick(
+        lang,
+        'Geometry of the 1/t Illusion: Fixed-Point Contraction vs. Linear Ray Drift',
+        '1/t အထင်မှားစေတဲ့ သဘောတရား: Fixed-Point Contraction နဲ့ Linear Ray Drift'
+      )}
       controls={
         <div className="ctrl-row">
           <button
@@ -344,7 +358,7 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
             }}
           >
             {playing ? <Pause size={11} /> : <Play size={11} />}
-            {playing ? 'Pause' : 'Play'}
+            {playing ? pick(lang, 'Pause', 'ရပ်ပါ') : pick(lang, 'Play', 'ဖွင့်ပါ')}
           </button>
           <label className="slider-wrap">
             <span>Pass <strong>t = {step}</strong> / 24</span>
@@ -383,19 +397,23 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
               setStep(8);
             }}
           >
-            <RotateCcw size={11} /> Reset
+            <RotateCcw size={11} /> {pick(lang, 'Reset', 'ပြန်စပါ')}
           </button>
         </div>
       }
-      caption={
+      caption={pick(
+        lang,
         <>
           <strong>Same declining ratio, opposite trajectories:</strong> Both panels start at the same initial state <code>h₀</code> and reach <code>‖h₈‖₂ ≈ 10.2</code> at training depth <code>t = 8</code>. Past pass 8, contraction shrinks the step vector <code>Δhₜ</code> toward zero around <code>h*</code>, whereas linear ray drift keeps adding a constant vector <code>‖Δhₜ‖₂ ≈ 1.04</code> while the growing denominator <code>‖hₜ‖₂ ≈ t·c</code> forces the ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> down as <code>1/t</code>.
+        </>,
+        <>
+          <strong>အချိုးတူတူ ကျဆင်းပေမဲ့ လမ်းကြောင်းဆန့်ကျင်ဘက်:</strong> ပုံနှစ်ခုလုံးဟာ <code>h₀</code> ကနေ စတင်ပြီး လေ့ကျင့်မှုအဆင့် <code>t = 8</code> မှာ <code>‖h₈‖₂ ≈ 10.2</code> ဆီ ရောက်ပါတယ်။ pass 8 ကို ကျော်တဲ့အခါ contraction ဘက်မှာ <code>Δhₜ</code> ဟာ <code>h*</code> ပတ်လည်မှာ သုညဆီ ကျုံ့သွားပါတယ်။ linear ray drift ဘက်မှာတော့ <code>‖Δhₜ‖₂ ≈ 1.04</code> ကိန်းသေအတိုင်း ဆက်တိုးနေပြီး ပိုင်းခြေ <code>‖hₜ‖₂ ≈ t·c</code> ကြီးလာတာကြောင့် အချိုး <code>‖Δhₜ‖ / ‖hₜ‖</code> က <code>1/t</code> ပုံစံနဲ့ ကျသွားတာပါ။
         </>
-      }
+      )}
     >
       <div className="grid-2" style={{ alignItems: 'start' }}>
         {renderStatePlane(
-          'True Fixed-Point Contraction',
+          pick(lang, 'True Fixed-Point Contraction', 'Fixed-Point Contraction အစစ်'),
           'hₜ → h*, ‖Δhₜ‖ → 0',
           fixed,
           curFixed,
@@ -406,7 +424,7 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
         )}
         <div className="panel-rule-left">
           {renderStatePlane(
-            'Linear Ray Drift',
+            pick(lang, 'Linear Ray Drift', 'Linear Ray Drift'),
             '‖Δhₜ‖ ≈ c, ‖hₜ‖ ≈ t·c',
             ray,
             curRay,
@@ -420,13 +438,25 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
 
       <LiveTakeaway tone={step > 8 ? 'ochre' : 'viridian'}>
         {step <= 8 ? (
-          <>
-            At pass <strong>t = {step}</strong> (inside the 8-pass training window), both states remain near the same norm ring (<strong>{curFixed.norm.toFixed(1)}</strong> vs. <strong>{curRay.norm.toFixed(1)}</strong>). Scrub past <strong>t = 8</strong> to separate bounded contraction from unbounded ray drift.
-          </>
+          pick(
+            lang,
+            <>
+              At pass <strong>t = {step}</strong> (inside the 8-pass training window), both states remain near the same norm ring (<strong>{curFixed.norm.toFixed(1)}</strong> vs. <strong>{curRay.norm.toFixed(1)}</strong>). Scrub past <strong>t = 8</strong> to separate bounded contraction from unbounded ray drift.
+            </>,
+            <>
+              Pass <strong>t = {step}</strong> (8 passes လေ့ကျင့်မှုဘောင်အတွင်း) မှာ state နှစ်ခုလုံးဟာ norm စက်ဝိုင်းအတူတူနားမှာပဲ ရှိနေပါတယ် (<strong>{curFixed.norm.toFixed(1)}</strong> နဲ့ <strong>{curRay.norm.toFixed(1)}</strong>)။ <strong>t = 8</strong> ကျော်အောင် ရွှေ့ကြည့်ရင် contraction နဲ့ ray drift ကွာခြားချက်ကို တွေ့ရပါမယ်။
+            </>
+          )
         ) : (
-          <>
-            At pass <strong>t = {step}</strong>, both models report a small relative residual (<strong>{curFixed.ratio.toFixed(3)}</strong> vs. <strong>{curRay.ratio.toFixed(3)}</strong>). The fixed-point trajectory moved only <strong>{curFixed.deltaNorm.toFixed(3)}</strong> units near <code>h*</code>, whereas linear ray drift still moved <strong>{curRay.deltaNorm.toFixed(2)}</strong> units out to norm <strong>{curRay.norm.toFixed(1)}</strong>.
-          </>
+          pick(
+            lang,
+            <>
+              At pass <strong>t = {step}</strong>, both models report a small relative residual (<strong>{curFixed.ratio.toFixed(3)}</strong> vs. <strong>{curRay.ratio.toFixed(3)}</strong>). The fixed-point trajectory moved only <strong>{curFixed.deltaNorm.toFixed(3)}</strong> units near <code>h*</code>, whereas linear ray drift still moved <strong>{curRay.deltaNorm.toFixed(2)}</strong> units out to norm <strong>{curRay.norm.toFixed(1)}</strong>.
+            </>,
+            <>
+              Pass <strong>t = {step}</strong> မှာ model နှစ်ခုလုံးရဲ့ relative residual ဟာ သေးငယ်နေပါတယ် (<strong>{curFixed.ratio.toFixed(3)}</strong> နဲ့ <strong>{curRay.ratio.toFixed(3)}</strong>)။ ဒါပေမဲ့ fixed-point လမ်းကြောင်းက <code>h*</code> နားမှာ <strong>{curFixed.deltaNorm.toFixed(3)}</strong> ယူနစ်ပဲ ရွေ့ပြီး linear ray drift က norm <strong>{curRay.norm.toFixed(1)}</strong> အထိ <strong>{curRay.deltaNorm.toFixed(2)}</strong> ယူနစ် ဆက်ရွေ့နေပါတယ်။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>
@@ -434,6 +464,7 @@ export const RayDriftVectorVisual: React.FC<{}> = () => {
 };
 
 export const DetachedWarmupVisual: React.FC<{}> = () => {
+  const { lang } = useExplainer();
   const [mode, setMode] = useState<'detached' | 'standard'>('detached');
   const [warmupK, setWarmupK] = useState(5);
   const gradWindowM = 4;
@@ -488,7 +519,11 @@ export const DetachedWarmupVisual: React.FC<{}> = () => {
     <EditorialStage
       id="fig-detached-warmup"
       label="Concept 6B"
-      title="Removing the Step-Count Clock: Standard Backprop vs. Detached Random Warm-Up"
+      title={pick(
+        lang,
+        'Removing the Step-Count Clock: Standard Backprop vs. Detached Random Warm-Up',
+        'Pass အရေအတွက် မှတ်မိနေတာကို ဖြုတ်ခြင်း: ပုံမှန် Backprop နဲ့ Detached Random Warm-Up'
+      )}
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -497,7 +532,7 @@ export const DetachedWarmupVisual: React.FC<{}> = () => {
               className={`seg-btn ${mode === 'standard' ? 'active' : ''}`}
               onClick={() => setMode('standard')}
             >
-              Standard Backprop (1..8)
+              {pick(lang, 'Standard Backprop (1..8)', 'ပုံမှန် Backprop (1..8)')}
             </button>
             <button
               type="button"
@@ -508,7 +543,7 @@ export const DetachedWarmupVisual: React.FC<{}> = () => {
             </button>
           </div>
           <button type="button" className="chip-btn primary" onClick={sampleRandomK}>
-            <Shuffle size={11} /> Sample random k
+            <Shuffle size={11} /> {pick(lang, 'Sample random k', 'k ကျပန်းရွေးပါ')}
           </button>
           {mode === 'detached' && (
             <label className="slider-wrap">
@@ -525,17 +560,25 @@ export const DetachedWarmupVisual: React.FC<{}> = () => {
           )}
         </div>
       }
-      caption={
+      caption={pick(
+        lang,
         <>
           <strong>Why detaching breaks the fixed-depth clock:</strong> Standard unrolled training always backpropagates from pass 8 back to <code>x₀</code>, so the weights can rely on a fixed pass count. Detached random warm-up runs <code>k ∈ {'{0..12}'}</code> passes under <code>torch.no_grad()</code>, cuts the autograd tape with <code>h_k.detach()</code>, and updates weights across only <code>m = 4</code> gradient-tracked passes from a moving starting depth.
+        </>,
+        <>
+          <strong>detach လုပ်လိုက်ရင် pass အသေကို မမှီခိုတော့တဲ့ အကြောင်းရင်း:</strong> ပုံမှန် unrolled လေ့ကျင့်မှုမှာ pass 8 ကနေ <code>x₀</code> အထိ အမြဲ gradient ပြန်ပို့တာကြောင့် weight တွေဟာ pass အရေအတွက် အသေကို မှီခိုသွားနိုင်ပါတယ်။ Detached random warm-up ကတော့ <code>torch.no_grad()</code> အောက်မှာ <code>k ∈ {'{0..12}'}</code> passes အရင်လည်ပြီး <code>h_k.detach()</code> နဲ့ gradient ဖြတ်ကာ <code>m = 4</code> passes အတွင်းပဲ weight တွေကို ပြင်ဆင်ပေးပါတယ်။
         </>
-      }
+      )}
     >
       <svg
         viewBox={`0 0 ${W} ${H}`}
         style={{ width: '100%', height: 'auto', display: 'block', background: PALETTE.surface }}
         role="img"
-        aria-label={mode === 'standard' ? 'Standard unrolled backpropagation graph' : 'Detached random warm-up backpropagation graph'}
+        aria-label={
+          mode === 'standard'
+            ? pick(lang, 'Standard unrolled backpropagation graph', 'ပုံမှန် unrolled backpropagation ပုံ')
+            : pick(lang, 'Detached random warm-up backpropagation graph', 'Detached random warm-up backpropagation ပုံ')
+        }
       >
         <defs>
           <marker id="dw-fwd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
@@ -758,43 +801,65 @@ export const DetachedWarmupVisual: React.FC<{}> = () => {
 
       <div className="stat-strip" style={{ margin: '12px 0 0' }}>
         <div className="stat-cell">
-          <div className="stat-k">Warm-Up Passes (no_grad)</div>
+          <div className="stat-k">{pick(lang, 'Warm-Up Passes (no_grad)', 'Warm-Up pass တွေ (no_grad)')}</div>
           <div className="stat-v" style={{ color: mode === 'detached' ? PALETTE.inkSecondary : PALETTE.inkMuted }}>
             {mode === 'standard' ? '0' : `${warmupK}`}
           </div>
           <div className="stat-sub">
-            {mode === 'standard' ? 'Every pass is tracked in autograd' : 'Sampled uniformly from 0 to 12'}
+            {mode === 'standard'
+              ? pick(lang, 'Every pass is tracked in autograd', 'pass တိုင်းကို autograd နဲ့ မှတ်ထား')
+              : pick(lang, 'Sampled uniformly from 0 to 12', '0 ကနေ 12 အတွင်း ကျပန်းရွေးထား')}
           </div>
         </div>
         <div className="stat-cell">
-          <div className="stat-k">Gradient Window</div>
+          <div className="stat-k">{pick(lang, 'Gradient Window', 'Gradient ဘောင်')}</div>
           <div className="stat-v" style={{ color: PALETTE.cnn }}>
             {mode === 'standard' ? '8 passes' : `m = ${gradWindowM} passes`}
           </div>
           <div className="stat-sub">
-            {mode === 'standard' ? 'Fixed backward distance to stem' : 'Constant memory cost at any depth'}
+            {mode === 'standard'
+              ? pick(lang, 'Fixed backward distance to stem', 'stem ဆီ ပြန်သွားတဲ့ အကွာအဝေး အသေ')
+              : pick(lang, 'Constant memory cost at any depth', 'depth ဘယ်လောက်များများ memory ကိန်းသေ')}
           </div>
         </div>
         <div className="stat-cell">
-          <div className="stat-k">Depth Seen in Batch</div>
+          <div className="stat-k">{pick(lang, 'Depth Seen in Batch', 'Batch ထဲ မြင်ရတဲ့ Depth')}</div>
           <div className="stat-v" style={{ color: mode === 'detached' ? PALETTE.recall : PALETTE.ochre }}>
             t = {totalBlocks}
           </div>
           <div className="stat-sub">
-            {mode === 'standard' ? 'Always stops at t = 8' : `Spans passes ${warmupK + 1} to ${warmupK + gradWindowM}`}
+            {mode === 'standard'
+              ? pick(lang, 'Always stops at t = 8', 't = 8 မှာ အမြဲ ရပ်')
+              : pick(
+                  lang,
+                  `Spans passes ${warmupK + 1} to ${warmupK + gradWindowM}`,
+                  `pass ${warmupK + 1} ကနေ ${warmupK + gradWindowM} အထိ`
+                )}
           </div>
         </div>
       </div>
 
       <LiveTakeaway tone={mode === 'detached' ? 'viridian' : 'ochre'}>
         {mode === 'standard' ? (
-          <>
-            Under standard 8-pass unrolling, gradients always flow across the fixed window <strong>t = 1..8</strong>. The shared block can specialize to terminate right at pass 8, and running past pass 8 pushes states out of distribution.
-          </>
+          pick(
+            lang,
+            <>
+              Under standard 8-pass unrolling, gradients always flow across the fixed window <strong>t = 1..8</strong>. The shared block can specialize to terminate right at pass 8, and running past pass 8 pushes states out of distribution.
+            </>,
+            <>
+              ပုံမှန် 8-pass unrolling မှာ gradient တွေဟာ <strong>t = 1..8</strong> ဘောင်အသေအတွင်းပဲ စီးဆင်းပါတယ်။ ဒါကြောင့် shared block က pass 8 မှာ အဆုံးသတ်ဖို့ အလေ့အကျင့်ရသွားပြီး pass 8 ကျော်ရင် state တွေ ပုံပျက်သွားပါတယ်။
+            </>
+          )
         ) : (
-          <>
-            With <strong>k = {warmupK}</strong> detached warm-up passes and <strong>stop_grad</strong> before pass <strong>{warmupK + 1}</strong>, the optimizer trains <code>f_θ</code> to produce an accurate state at <strong>t = {warmupK + gradWindowM}</strong> from an arbitrary upstream state <code>h_{warmupK}</code>. Memory stays bounded at <strong>m = {gradWindowM}</strong> passes.
-          </>
+          pick(
+            lang,
+            <>
+              With <strong>k = {warmupK}</strong> detached warm-up passes and <strong>stop_grad</strong> before pass <strong>{warmupK + 1}</strong>, the optimizer trains <code>f_θ</code> to produce an accurate state at <strong>t = {warmupK + gradWindowM}</strong> from an arbitrary upstream state <code>h_{warmupK}</code>. Memory stays bounded at <strong>m = {gradWindowM}</strong> passes.
+            </>,
+            <>
+              Warm-up <strong>k = {warmupK}</strong> passes လည်ပြီး pass <strong>{warmupK + 1}</strong> မတိုင်ခင် <strong>stop_grad</strong> ဖြတ်ထားတာကြောင့် optimizer ဟာ ဘယ် <code>h_{warmupK}</code> ကနေမဆို <strong>t = {warmupK + gradWindowM}</strong> မှာ တိကျတဲ့ state ထွက်အောင် <code>f_θ</code> ကို လေ့ကျင့်ပေးပါတယ်။ Memory သုံးစွဲမှုကလည်း <strong>m = {gradWindowM}</strong> passes မှာပဲ ရှိနေပါတယ်။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>
@@ -805,18 +870,20 @@ interface GridConfig {
   size: 13 | 19 | 25;
   label: string;
   tag: string;
+  tagMy: string;
   cnnAcc: number;
   vitAcc: number;
   meanPathLen: number;
 }
 
 const GRID_CONFIGS: GridConfig[] = [
-  { size: 13, label: '13×13', tag: 'Train size', cnnAcc: 100.0, vitAcc: 2.0, meanPathLen: 55.7 },
-  { size: 19, label: '19×19', tag: '2.1× cells', cnnAcc: 92.5, vitAcc: 0.0, meanPathLen: 113.8 },
-  { size: 25, label: '25×25', tag: '3.7× cells', cnnAcc: 66.5, vitAcc: 0.0, meanPathLen: 187.7 },
+  { size: 13, label: '13×13', tag: 'Train size', tagMy: 'လေ့ကျင့်အရွယ်', cnnAcc: 100.0, vitAcc: 2.0, meanPathLen: 55.7 },
+  { size: 19, label: '19×19', tag: '2.1× cells', tagMy: 'အကွက် 2.1×', cnnAcc: 92.5, vitAcc: 0.0, meanPathLen: 113.8 },
+  { size: 25, label: '25×25', tag: '3.7× cells', tagMy: 'အကွက် 3.7×', cnnAcc: 66.5, vitAcc: 0.0, meanPathLen: 187.7 },
 ];
 
 export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
+  const { lang } = useExplainer();
   const [gridIdx, setGridIdx] = useState<0 | 1 | 2>(1);
   const cfg = GRID_CONFIGS[gridIdx];
   const n = cfg.size;
@@ -867,7 +934,11 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
     <EditorialStage
       id="fig-grid-equivariance"
       label="Concept 8A"
-      title="Grid Scaling: Translation Equivariance (3×3 CNN) vs. Fixed Token Grid (ViT)"
+      title={pick(
+        lang,
+        'Grid Scaling: Translation Equivariance (3×3 CNN) vs. Fixed Token Grid (ViT)',
+        'Grid ချဲ့ခြင်း: Translation Equivariance (3×3 CNN) နဲ့ Fixed Token Grid (ViT)'
+      )}
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -882,25 +953,31 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
                   setFocusCell({ r: mid, c: mid });
                 }}
               >
-                {g.label} ({g.tag})
+                {g.label} ({pick(lang, g.tag, g.tagMy)})
               </button>
             ))}
           </div>
         </div>
       }
-      caption={
+      caption={pick(
+        lang,
         <>
           <strong>Why the CNN transfers across grid sizes:</strong> Click or hover any cell in either grid to move the highlighted site. A <code>3×3</code> convolutional kernel reuses the same 9 relative offsets at every coordinate, so changing the board from <code>13×13</code> to <code>25×25</code> leaves its local update rule intact. A Vision Transformer ties spatial coordinates to a <code>13×13</code> learned positional table and scales global attention pairs quadratically with token count (<code>N² × N²</code>).
+        </>,
+        <>
+          <strong>CNN က grid အရွယ်အစား ပြောင်းလည်း ကောင်းကောင်း အလုပ်လုပ်နိုင်တဲ့ အကြောင်းရင်း:</strong> ဘယ် grid ပေါ်က အကွက်ကိုမဆို နှိပ်ကြည့်ပါ။ <code>3×3</code> convolutional kernel ဟာ နေရာတိုင်းမှာ အနီးပတ်လည် 9 ကွက်ရဲ့ စည်းမျဉ်းကိုပဲ ပြန်သုံးတာကြောင့် <code>13×13</code> ကနေ <code>25×25</code> ကို ချဲ့လည်း လုပ်ဆောင်ပုံ မပျက်ပါဘူး။ ViT ကတော့ တည်နေရာတွေကို <code>13×13</code> positional table အသေနဲ့ ချိတ်ထားပြီး global attention အတွဲတွေဟာ token အရေအတွက်အလိုက် နှစ်ထပ်ကိန်းအတိုင်း (<code>N² × N²</code>) များလာပါတယ်။
         </>
-      }
+      )}
     >
       <div className="grid-2" style={{ alignItems: 'start' }}>
         {/* Left: Looped 3x3 CNN */}
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-            <strong style={{ fontSize: 12.8, color: PALETTE.cnn }}>Looped 3×3 CNN (Local Kernel)</strong>
+            <strong style={{ fontSize: 12.8, color: PALETTE.cnn }}>
+              {pick(lang, 'Looped 3×3 CNN (Local Kernel)', 'Looped 3×3 CNN (Local Kernel)')}
+            </strong>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: PALETTE.recall }}>
-              Exact solve: {cfg.cnnAcc.toFixed(1)}%
+              {pick(lang, 'Exact solve:', 'တိကျမှု:')} {cfg.cnnAcc.toFixed(1)}%
             </span>
           </div>
 
@@ -909,7 +986,11 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
               viewBox={`0 0 ${S} ${S}`}
               style={{ width: '100%', maxWidth: 260, height: 'auto', display: 'block', background: PALETTE.surface, cursor: 'pointer' }}
               role="img"
-              aria-label={`CNN 3x3 kernel sliding over ${n} by ${n} maze grid`}
+              aria-label={pick(
+                lang,
+                `CNN 3x3 kernel sliding over ${n} by ${n} maze grid`,
+                `${n}×${n} maze grid ပေါ်က CNN 3×3 kernel`
+              )}
             >
               {Array.from({ length: n }, (_, r) =>
                 Array.from({ length: n }, (_, c) => {
@@ -954,29 +1035,37 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
             </svg>
 
             <div style={{ flex: '1 1 150px', fontSize: 12, color: PALETTE.inkSecondary }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase', marginBottom: 4 }}>
-                Local operator at ({clampedR}, {clampedC})
+              <div style={{ fontFamily: lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: lang === 'my' ? 'none' : 'uppercase', marginBottom: 4 }}>
+                {pick(lang, `Local operator at (${clampedR}, ${clampedC})`, `(${clampedR}, ${clampedC}) မှာရှိတဲ့ operator`)}
               </div>
               <div style={{ marginBottom: 10, lineHeight: 1.5 }}>
-                Reads <strong>9 adjacent cells</strong> via relative offsets <code>(Δr, Δc) ∈ {'{-1, 0, +1}²'}</code>.
+                {pick(
+                  lang,
+                  <>
+                    Reads <strong>9 adjacent cells</strong> via relative offsets <code>(Δr, Δc) ∈ {'{-1, 0, +1}²'}</code>.
+                  </>,
+                  <>
+                    <code>(Δr, Δc) ∈ {'{-1, 0, +1}²'}</code> အလိုက် <strong>အနီးအနား 9 ကွက်</strong> ကိုပဲ ဖတ်ပါတယ်။
+                  </>
+                )}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontFamily: 'var(--font-mono)', fontSize: 11 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Kernel weights</span>
-                  <strong style={{ color: PALETTE.cnn }}>3×3 (fixed)</strong>
+                  <span>{pick(lang, 'Kernel weights', 'Kernel weight')}</span>
+                  <strong style={{ color: PALETTE.cnn }}>{pick(lang, '3×3 (fixed)', '3×3 (အသေ)')}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Positional table</span>
-                  <strong style={{ color: PALETTE.recall }}>None</strong>
+                  <span>{pick(lang, 'Positional table', 'Positional ဇယား')}</span>
+                  <strong style={{ color: PALETTE.recall }}>{pick(lang, 'None', 'မရှိ')}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Cells evaluated</span>
+                  <span>{pick(lang, 'Cells evaluated', 'စစ်ဆေးတဲ့ အကွက်')}</span>
                   <strong>{tokens}</strong>
                 </div>
               </div>
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                  <span>Measured {cfg.label} solve rate</span>
+                  <span>{pick(lang, `Measured ${cfg.label} solve rate`, `${cfg.label} လက်တွေ့ ဖြေရှင်းနှုန်း`)}</span>
                   <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: PALETTE.cnn }}>{cfg.cnnAcc.toFixed(1)}%</strong>
                 </div>
                 <div className="prob-track" style={{ height: 8 }}>
@@ -990,9 +1079,11 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
         {/* Right: Looped ViT */}
         <div className="panel-rule-left">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 6 }}>
-            <strong style={{ fontSize: 12.8, color: PALETTE.vit }}>Looped ViT (Global Tokens + Pos. Embed)</strong>
+            <strong style={{ fontSize: 12.8, color: PALETTE.vit }}>
+              {pick(lang, 'Looped ViT (Global Tokens + Pos. Embed)', 'Looped ViT (Global Tokens + Pos. Embed)')}
+            </strong>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: PALETTE.danger }}>
-              Exact solve: {cfg.vitAcc.toFixed(1)}%
+              {pick(lang, 'Exact solve:', 'တိကျမှု:')} {cfg.vitAcc.toFixed(1)}%
             </span>
           </div>
 
@@ -1001,7 +1092,11 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
               viewBox={`0 0 ${S} ${S}`}
               style={{ width: '100%', maxWidth: 260, height: 'auto', display: 'block', background: PALETTE.surface, cursor: 'pointer' }}
               role="img"
-              aria-label={`ViT global attention and positional embedding grid over ${n} by ${n} maze`}
+              aria-label={pick(
+                lang,
+                `ViT global attention and positional embedding grid over ${n} by ${n} maze`,
+                `${n}×${n} maze ပေါ်က ViT global attention နဲ့ positional embedding grid`
+              )}
             >
               {Array.from({ length: n }, (_, r) =>
                 Array.from({ length: n }, (_, c) => {
@@ -1083,31 +1178,41 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
             </svg>
 
             <div style={{ flex: '1 1 150px', fontSize: 12, color: PALETTE.inkSecondary }}>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase', marginBottom: 4 }}>
-                Token scaling at {cfg.label}
+              <div style={{ fontFamily: lang === 'my' ? 'var(--font-my)' : 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: lang === 'my' ? 'none' : 'uppercase', marginBottom: 4 }}>
+                {pick(lang, `Token scaling at ${cfg.label}`, `${cfg.label} မှာရှိတဲ့ token ပမာဏ`)}
               </div>
               <div style={{ marginBottom: 10, lineHeight: 1.5 }}>
                 {n === 13
-                  ? 'Matches the 169-token table used during training, yet global attention still struggles with step-by-step path tracing.'
-                  : `Interpolates 169 learned positions across ${tokens} tokens (${scaleRatio.toFixed(1)}× denser). Attention distributes mass across ${(attnPairs / 1000).toFixed(1)}K pairs.`}
+                  ? pick(
+                      lang,
+                      'Matches the 169-token table used during training, yet global attention still struggles with step-by-step path tracing.',
+                      'လေ့ကျင့်ချိန်က 169-token table နဲ့ အတိအကျ ကိုက်ပေမဲ့ global attention က တစ်ဆင့်ချင်း လမ်းကြောင်းလိုက်ရာမှာ အခက်တွေ့ပါတယ်။'
+                    )
+                  : pick(
+                      lang,
+                      `Interpolates 169 learned positions across ${tokens} tokens (${scaleRatio.toFixed(1)}× denser). Attention distributes mass across ${(attnPairs / 1000).toFixed(1)}K pairs.`,
+                      `လေ့ကျင့်ထားတဲ့ 169 position တွေကို token ${tokens} ခုပေါ် ပြန်ဖြန့် (interpolate) ထားပါတယ် (${scaleRatio.toFixed(1)}× ပိုသိပ်သည်း)။ Attention ကို အတွဲပေါင်း ${(attnPairs / 1000).toFixed(1)}K မှာ ခွဲဝေရပါတယ်။`
+                    )}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontFamily: 'var(--font-mono)', fontSize: 11 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Tokens (N²)</span>
+                  <span>{pick(lang, 'Tokens (N²)', 'Tokens (N²)')}</span>
                   <strong style={{ color: PALETTE.vit }}>{tokens}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Attention pairs</span>
+                  <span>{pick(lang, 'Attention pairs', 'Attention အတွဲတွေ')}</span>
                   <strong style={{ color: n > 13 ? PALETTE.danger : PALETTE.ink }}>{(attnPairs / 1000).toFixed(1)}K</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>Pos. embedding</span>
-                  <strong style={{ color: n > 13 ? PALETTE.danger : PALETTE.inkSecondary }}>{n === 13 ? 'Native 13×13' : 'Stretched'}</strong>
+                  <span>{pick(lang, 'Pos. embedding', 'Pos. embedding')}</span>
+                  <strong style={{ color: n > 13 ? PALETTE.danger : PALETTE.inkSecondary }}>
+                    {n === 13 ? pick(lang, 'Native 13×13', 'မူရင်း 13×13') : pick(lang, 'Stretched', 'ပြန်ဖြန့်ထား')}
+                  </strong>
                 </div>
               </div>
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 3 }}>
-                  <span>Measured {cfg.label} solve rate</span>
+                  <span>{pick(lang, `Measured ${cfg.label} solve rate`, `${cfg.label} လက်တွေ့ ဖြေရှင်းနှုန်း`)}</span>
                   <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: PALETTE.danger }}>{cfg.vitAcc.toFixed(1)}%</strong>
                 </div>
                 <div className="prob-track" style={{ height: 8 }}>
@@ -1120,7 +1225,15 @@ export const GridScalingEquivarianceVisual: React.FC<{}> = () => {
       </div>
 
       <LiveTakeaway tone={n > 13 ? 'blue' : 'viridian'}>
-        On <strong>{cfg.label}</strong> boards (mean solution length <strong>{cfg.meanPathLen.toFixed(1)} cells</strong>), the looped 3×3 CNN applies the same 9-neighbor rule across all <strong>{tokens}</strong> cells and reaches <strong>{cfg.cnnAcc.toFixed(1)}%</strong> exact solve rate. The looped ViT faces <strong>{(attnPairs / 1000).toFixed(1)}K</strong> pairwise token interactions and scores <strong>{cfg.vitAcc.toFixed(1)}%</strong>.
+        {pick(
+          lang,
+          <>
+            On <strong>{cfg.label}</strong> boards (mean solution length <strong>{cfg.meanPathLen.toFixed(1)} cells</strong>), the looped 3×3 CNN applies the same 9-neighbor rule across all <strong>{tokens}</strong> cells and reaches <strong>{cfg.cnnAcc.toFixed(1)}%</strong> exact solve rate. The looped ViT faces <strong>{(attnPairs / 1000).toFixed(1)}K</strong> pairwise token interactions and scores <strong>{cfg.vitAcc.toFixed(1)}%</strong>.
+          </>,
+          <>
+            <strong>{cfg.label}</strong> maze တွေမှာ (ပျမ်းမျှ လမ်းကြောင်းအရှည် <strong>{cfg.meanPathLen.toFixed(1)} ကွက်</strong>) looped 3×3 CNN ဟာ 9-neighbor စည်းမျဉ်းတစ်မျိုးတည်းကို <strong>{tokens}</strong> ကွက်လုံးမှာ အသုံးချပြီး <strong>{cfg.cnnAcc.toFixed(1)}%</strong> တိကျစွာ ဖြေရှင်းနိုင်ပါတယ်။ looped ViT ကတော့ token အတွဲပေါင်း <strong>{(attnPairs / 1000).toFixed(1)}K</strong> ကို ကိုင်တွယ်ရပြီး <strong>{cfg.vitAcc.toFixed(1)}%</strong> ပဲ ရပါတယ်။
+          </>
+        )}
       </LiveTakeaway>
     </EditorialStage>
   );

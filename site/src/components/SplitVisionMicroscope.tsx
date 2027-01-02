@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import {
   EditorialStage,
   GuidedMissions,
@@ -77,7 +78,7 @@ const RegisteredOverlay: React.FC<{
 };
 
 export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
-  const { selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
+  const { lang, selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
   const [lens, setLens] = useState<Lens>('rays');
   const [step, setStep] = useState(8);
   const [playing, setPlaying] = useState(false);
@@ -278,8 +279,13 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
   if (!data || !meta || !cnnEntry || !vitEntry) {
     return (
-      <EditorialStage label="Figure 4" title="Internal Activations: Looped CNN vs. Looped ViT">
-        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading activation data...</div>
+      <EditorialStage
+        label="Figure 4"
+        title={pick(lang, 'Internal Activations: Looped CNN vs. Looped ViT', 'အတွင်းပိုင်း Activation တွေ: Looped CNN vs. Looped ViT')}
+      >
+        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>
+          {pick(lang, 'Loading activation data...', 'Activation ဒေတာ တင်နေပါတယ်...')}
+        </div>
       </EditorialStage>
     );
   }
@@ -293,7 +299,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
   const missions = [
     {
       id: 'flip',
-      label: 'Compare pass 1 and pass 8',
+      label: pick(lang, 'Compare pass 1 and pass 8', 'pass 1 နဲ့ pass 8 နှိုင်းယှဉ်ပါ'),
       onClick: () => {
         setPlaying(false);
         setLens('logit');
@@ -303,7 +309,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'rollout',
-      label: 'Multi-hop ViT rollout',
+      label: pick(lang, 'Multi-hop ViT rollout', 'ViT Multi-hop rollout'),
       onClick: () => {
         setPlaying(false);
         setLens('rays');
@@ -314,7 +320,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'heads',
-      label: 'Inspect attention head distances',
+      label: pick(lang, 'Inspect attention head distances', 'attention head အကွာအဝေးတွေ ကြည့်ပါ'),
       onClick: () => {
         setPlaying(false);
         setLens('features');
@@ -336,27 +342,50 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
     <EditorialStage
       id="fig-microscope"
       label="Figure 4"
-      title="Internal Activations: Looped CNN vs. Looped ViT"
+      title={pick(lang, 'Internal Activations: Looped CNN vs. Looped ViT', 'အတွင်းပိုင်း Activation တွေ: Looped CNN vs. Looped ViT')}
       controls={
         <div className="seg-group" role="tablist">
           <button type="button" className={`seg-btn ${lens === 'rays' ? 'active' : ''}`} onClick={() => setLens('rays')}>
-            Spatial Focus
+            {pick(lang, 'Spatial Focus', 'နေရာအလိုက် Focus')}
           </button>
           <button type="button" className={`seg-btn ${lens === 'logit' ? 'active' : ''}`} onClick={() => setLens('logit')}>
-            Patch Logits
+            {pick(lang, 'Patch Logits', 'Patch Logit တွေ')}
           </button>
           <button type="button" className={`seg-btn vit ${lens === 'features' ? 'active' : ''}`} onClick={() => setLens('features')}>
-            Channels &amp; Attention Heads
+            {pick(lang, 'Channels & Attention Heads', 'Channel နဲ့ Attention Head တွေ')}
           </button>
         </div>
       }
       caption={
         <>
-          Pointer position sets the queried 8×8 patch for both models, showing the CNN local neighborhood box on the left and the top ViT attention links on the right. Clicking the <strong>Update Δ</strong> sparkline selects pass <code>t</code>.
+          {pick(
+            lang,
+            <>
+              Pointer position sets the queried 8×8 patch for both models, showing the CNN local neighborhood box on the left and the top ViT attention links on the right. Clicking the <strong>Update Δ</strong> sparkline selects pass <code>t</code>.
+            </>,
+            <>
+              Pointer တင်ထားတဲ့ နေရာက model နှစ်ခုလုံးအတွက် စစ်ဆေးမယ့် 8×8 patch ကို သတ်မှတ်ပေးပါတယ်။ ဘယ်ဘက်မှာ CNN အနီးနား အကွက်ဘောင်၊ ညာဘက်မှာ ViT ထိပ်တန်း attention ချိတ်ဆက်မျဉ်းတွေကို ပြပါတယ်။ <strong>Update Δ</strong> မျဉ်းကွေးကို နှိပ်ပြီး pass <code>t</code> ကို ပြောင်းနိုင်ပါတယ်။
+            </>
+          )}
           <br />
-          <MathDrawerTrigger label="Show Logit Lens & Rollout equations" title="Mechanistic Lenses">
-            <p>Because both classifiers apply LayerNorm and a linear projection after global average pooling, evaluating that head at each spatial position gives the per-patch class logits.</p>
-            <p>Multi-hop Attention Rollout tracks cumulative token mixing across loops:</p>
+          <MathDrawerTrigger
+            label={pick(lang, 'Show Logit Lens & Rollout equations', 'Logit Lens နဲ့ Rollout ညီမျှခြင်းတွေ ကြည့်ရန်')}
+            title={pick(lang, 'Mechanistic Lenses', 'အတွင်းပိုင်း စစ်ဆေးကြည့်ရှုနည်းတွေ')}
+          >
+            <p>
+              {pick(
+                lang,
+                'Because both classifiers apply LayerNorm and a linear projection after global average pooling, evaluating that head at each spatial position gives the per-patch class logits.',
+                'classifier နှစ်ခုလုံးက global average pooling ပြီးရင် LayerNorm နဲ့ linear projection သုံးတာကြောင့် အဲဒီ head ကို နေရာတစ်ခုချင်းစီမှာ တိုက်ရိုက် တွက်ကြည့်ရင် patch အလိုက် class logit တွေကို ရရှိပါတယ်။'
+              )}
+            </p>
+            <p>
+              {pick(
+                lang,
+                'Multi-hop Attention Rollout tracks cumulative token mixing across loops:',
+                'Multi-hop Attention Rollout က loop တွေတစ်လျှောက် token တွေ အဆင့်ဆင့် ရောနှောပုံကို ခြေရာခံပေးပါတယ်:'
+              )}
+            </p>
             <Tex display tex="\tilde{A}_t = \prod_{k=1}^{t} \big(0.5\, A_k + 0.5\, I\big)" />
           </MathDrawerTrigger>
         </>
@@ -393,7 +422,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               setStep(step === 1 ? 8 : 1);
             }}
           >
-            Toggle pass 1 / pass 8
+            {pick(lang, 'Toggle pass 1 / pass 8', 'pass 1 / pass 8 ပြောင်းကြည့်ပါ')}
           </button>
         )}
       </div>
@@ -409,7 +438,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               setPlaying((p) => !p);
             }}
           >
-            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause' : 'Play 1..16'}
+            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? pick(lang, 'Pause', 'ရပ်ပါ') : pick(lang, 'Play 1..16', 'ဖွင့်ပါ 1..16')}
           </button>
           <div className="step-pills">
             {[1, 2, 4, 6, 8, 12, 16].map((t) => (
@@ -428,20 +457,20 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             ))}
           </div>
           <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11.6, color: PALETTE.inkSecondary, fontVariantNumeric: 'tabular-nums' }}>
-            t = <strong>{step}</strong>/16{step > 8 ? ' (extrapolated)' : ''}
+            t = <strong>{step}</strong>/16{step > 8 ? pick(lang, ' (extrapolated)', ' (extrapolation)') : ''}
           </span>
         </div>
 
         {lens === 'rays' && (
           <div className="seg-group">
             <button type="button" className={`seg-btn vit ${attnMode === 'single' ? 'active' : ''}`} onClick={() => setAttnMode('single')}>
-              Direct Aₜ
+              {pick(lang, 'Direct Aₜ', 'တိုက်ရိုက် Aₜ')}
             </button>
             <button type="button" className={`seg-btn vit ${attnMode === 'rollout' ? 'active' : ''}`} onClick={() => setAttnMode('rollout')}>
               Multi-Hop Ãₜ
             </button>
             <button type="button" className={`seg-btn vit ${attnMode === 'diff' ? 'active' : ''}`} onClick={() => setAttnMode('diff')}>
-              Shift A₈−A₁
+              {pick(lang, 'Shift A₈−A₁', 'ပြောင်းလဲမှု A₈−A₁')}
             </button>
           </div>
         )}
@@ -454,7 +483,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.6 }}>
               <strong style={{ color: PALETTE.cnn }}>Looped ConvNeXt CNN</strong>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: cMeta.predIdx === meta.trueLabel ? PALETTE.recall : PALETTE.danger }}>
-                {cMeta.predIdx === meta.trueLabel ? 'Correct ✓' : 'Wrong ✗'}
+                {cMeta.predIdx === meta.trueLabel ? pick(lang, 'Correct ✓', 'မှန် ✓') : pick(lang, 'Wrong ✗', 'မှား ✗')}
               </span>
             </div>
             <canvas
@@ -506,7 +535,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 12.6 }}>
               <strong style={{ color: PALETTE.vit }}>Looped Vision Transformer</strong>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, fontWeight: 600, color: vMeta.predIdx === meta.trueLabel ? PALETTE.recall : PALETTE.danger }}>
-                {vMeta.predIdx === meta.trueLabel ? 'Correct ✓' : 'Wrong ✗'}
+                {vMeta.predIdx === meta.trueLabel ? pick(lang, 'Correct ✓', 'မှန် ✓') : pick(lang, 'Wrong ✗', 'မှား ✗')}
               </span>
             </div>
             <canvas
@@ -527,8 +556,12 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               />
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, marginTop: 9 }}>
                 {lens === 'logit'
-                  ? `Green = pre-pooling logit for "${meta.trueClass}"`
-                  : `Patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'red = higher at t=8, blue = lower' : `pass t = ${attnKey}`}`}
+                  ? pick(lang, `Green = pre-pooling logit for "${meta.trueClass}"`, `အစိမ်းရောင် = "${meta.trueClass}" အတွက် pre-pooling logit`)
+                  : pick(
+                      lang,
+                      `Patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'red = higher at t=8, blue = lower' : `pass t = ${attnKey}`}`,
+                      `Patch (${probe[0] + 1}, ${probe[1] + 1}) · ${attnMode === 'diff' ? 'အနီ = t=8 မှာ ပိုမြင့်၊ အပြာ = ပိုနိမ့်' : `pass t = ${attnKey}`}`
+                    )}
               </div>
             </div>
           </div>
@@ -564,15 +597,19 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
               </div>
               <div style={{ flex: '1 1 240px' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
-                  Channel Detail: {spotlightCh.arch === 'cnn' ? 'Looped CNN' : 'Looped ViT'} #{
+                  {pick(lang, 'Channel Detail:', 'Channel အသေးစိတ်:')} {spotlightCh.arch === 'cnn' ? 'Looped CNN' : 'Looped ViT'} #{
                     (spotlightCh.arch === 'cnn' ? cnnEntry.channelIds : vitEntry.channelIds)[spotlightCh.idx]
                   } at t = {chKey}
                 </div>
                 <p style={{ margin: '6px 0 8px', fontSize: 13, color: PALETTE.inkSecondary }}>
-                  Each channel is normalized globally across all 16 passes, so dim regions indicate low activation at this pass and saturated regions indicate high activation.
+                  {pick(
+                    lang,
+                    'Each channel is normalized globally across all 16 passes, so dim regions indicate low activation at this pass and saturated regions indicate high activation.',
+                    'Channel တစ်ခုချင်းစီကို pass 16 ခုလုံးအပေါ် တစ်ပြေးညီ normalize လုပ်ထားတာကြောင့် အရောင်မှိန်တဲ့ နေရာတွေက activation နည်းပြီး အရောင်တောက်တဲ့ နေရာတွေက activation မြင့်တာကို ပြပါတယ်။'
+                  )}
                 </p>
                 <button type="button" className="chip-btn" onClick={() => setSpotlightCh(null)}>
-                  Close
+                  {pick(lang, 'Close', 'ပိတ်ပါ')}
                 </button>
               </div>
             </div>
@@ -582,7 +619,11 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
           <div className="grid-2" style={{ marginBottom: 22 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: PALETTE.cnn, marginBottom: 7 }}>
-                CNN Top 8 Channels (click to enlarge · t = {chKey})
+                {pick(
+                  lang,
+                  `CNN Top 8 Channels (click to enlarge · t = ${chKey})`,
+                  `CNN ထိပ်တန်း Channel 8 ခု (ချဲ့ကြည့်ရန် နှိပ်ပါ · t = ${chKey})`
+                )}
               </div>
               <div className="channel-grid">
                 {(cnnEntry.channelsByStep[chKey] ?? []).map((m, i) => (
@@ -608,7 +649,11 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             </div>
             <div className="panel-rule-left">
               <div style={{ fontSize: 12, fontWeight: 600, color: PALETTE.vit, marginBottom: 7 }}>
-                ViT Top 8 Channels (click to enlarge · t = {chKey})
+                {pick(
+                  lang,
+                  `ViT Top 8 Channels (click to enlarge · t = ${chKey})`,
+                  `ViT ထိပ်တန်း Channel 8 ခု (ချဲ့ကြည့်ရန် နှိပ်ပါ · t = ${chKey})`
+                )}
               </div>
               <div className="channel-grid">
                 {(vitEntry.channelsByStep[chKey] ?? []).map((m, i) => (
@@ -639,7 +684,11 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
             <div className="grid-aside" style={{ alignItems: 'start' }}>
               <div>
                 <div style={{ fontSize: 12.2, fontWeight: 600, color: PALETTE.vit, marginBottom: 8 }}>
-                  ViT 6 Shared Attention Heads from Peak Patch (t = {headKey})
+                  {pick(
+                    lang,
+                    `ViT 6 Shared Attention Heads from Peak Patch (t = ${headKey})`,
+                    `Peak Patch မှ ViT မျှဝေသုံး Attention Head 6 ခု (t = ${headKey})`
+                  )}
                 </div>
                 <div className="heads-grid">
                   {(vitEntry.headMapsByStep?.[headKey] ?? []).map((hm, hi) => (
@@ -666,7 +715,11 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
               <div className="panel-rule-left">
                 <div style={{ fontSize: 12.2, fontWeight: 600, marginBottom: 6 }}>
-                  Mean Attention Distance Across Loops (t = 1..16)
+                  {pick(
+                    lang,
+                    'Mean Attention Distance Across Loops (t = 1..16)',
+                    'Loop တွေအလိုက် ပျမ်းမျှ Attention အကွာအဝေး (t = 1..16)'
+                  )}
                 </div>
                 {headStats && headStats.length > 0 ? (() => {
                   const allD = headStats.flatMap((hs) => hs.meanDist);
@@ -714,7 +767,9 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
                     </svg>
                   );
                 })() : (
-                  <div style={{ fontSize: 12, color: PALETTE.inkMuted }}>Head distance statistics unavailable.</div>
+                  <div style={{ fontSize: 12, color: PALETTE.inkMuted }}>
+                    {pick(lang, 'Head distance statistics unavailable.', 'Head အကွာအဝေး စာရင်းအင်း မရရှိနိုင်ပါ။')}
+                  </div>
                 )}
 
                 {/* Head selector chips */}
@@ -732,7 +787,7 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
                   ))}
                   {activeHead !== null && (
                     <button type="button" className="legend-chip" onClick={() => setActiveHead(null)}>
-                      All
+                      {pick(lang, 'All', 'အားလုံး')}
                     </button>
                   )}
                 </div>
@@ -744,19 +799,39 @@ export const SplitVisionMicroscope: React.FC<Props> = ({ data }) => {
 
       <LiveTakeaway tone={lens === 'features' ? 'terracotta' : 'blue'}>
         {lens === 'features' ? (
-          <>
-            Although the ViT reuses the same Q/K/V projections on every pass, the mean attention distance of each head varies with <code>t</code> as the token representations change. Selecting any head (H1 to H6) isolates its distance curve across passes 1 to 16.
-          </>
+          pick(
+            lang,
+            <>
+              Although the ViT reuses the same Q/K/V projections on every pass, the mean attention distance of each head varies with <code>t</code> as the token representations change. Selecting any head (H1 to H6) isolates its distance curve across passes 1 to 16.
+            </>,
+            <>
+              ViT က pass တိုင်းမှာ Q/K/V projection အတူတူပဲ ပြန်သုံးပေမဲ့ token ကိုယ်စားပြုချက်တွေ ပြောင်းလဲလာတာနဲ့အမျှ head တစ်ခုချင်းစီရဲ့ ပျမ်းမျှ attention အကွာအဝေးက <code>t</code> အလိုက် ပြောင်းနေပါတယ်။ H1 ကနေ H6 အထိ ဘယ် head ကိုမဆို နှိပ်ပြီး pass 1 ကနေ 16 အတွင်း မျဉ်းကွေးကို သီးသန့် ကြည့်နိုင်ပါတယ်။
+            </>
+          )
         ) : lens === 'logit' ? (
-          <>
-            At pass <strong>t = {step}</strong>, the CNN assigns <strong>{meta.trueClass}</strong>{' '}
-            <strong>{(cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100 >= 1 ? `${((cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100).toFixed(0)}%` : '<1%'}</strong>{' '}
-            probability, while the ViT top class is <strong>{vMeta.predClass}</strong> ({(vMeta.top3[0].prob * 100).toFixed(0)}%). Green patches indicate positive pre-pooling logits for the target class.
-          </>
+          pick(
+            lang,
+            <>
+              At pass <strong>t = {step}</strong>, the CNN assigns <strong>{meta.trueClass}</strong>{' '}
+              <strong>{(cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100 >= 1 ? `${((cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100).toFixed(0)}%` : '<1%'}</strong>{' '}
+              probability, while the ViT top class is <strong>{vMeta.predClass}</strong> ({(vMeta.top3[0].prob * 100).toFixed(0)}%). Green patches indicate positive pre-pooling logits for the target class.
+            </>,
+            <>
+              Pass <strong>t = {step}</strong> မှာ CNN က <strong>{meta.trueClass}</strong> အတွက် ဖြစ်နိုင်ခြေ{' '}
+              <strong>{(cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100 >= 1 ? `${((cMeta.top3.find((x) => x.classIdx === meta.trueLabel)?.prob ?? 0) * 100).toFixed(0)}%` : '<1%'}</strong>{' '}
+              ပေးထားပြီး၊ ViT ရဲ့ ထိပ်ဆုံးခန့်မှန်းချက်က <strong>{vMeta.predClass}</strong> ({(vMeta.top3[0].prob * 100).toFixed(0)}%) ဖြစ်ပါတယ်။ အစိမ်းရောင် patch တွေက အဖြေမှန် class အတွက် pre-pooling logit အပေါင်းတန်ဖိုး ရှိတဲ့ နေရာတွေပါ။
+            </>
+          )
         ) : (
-          <>
-            At patch <strong>({probe[0] + 1}, {probe[1] + 1})</strong>, the CNN aggregates features within its local receptive box (expanding with <code>t</code>), whereas the ViT links directly to distant patches along the highest-weight attention arcs.
-          </>
+          pick(
+            lang,
+            <>
+              At patch <strong>({probe[0] + 1}, {probe[1] + 1})</strong>, the CNN aggregates features within its local receptive box (expanding with <code>t</code>), whereas the ViT links directly to distant patches along the highest-weight attention arcs.
+            </>,
+            <>
+              Patch <strong>({probe[0] + 1}, {probe[1] + 1})</strong> မှာ CNN က <code>t</code> တိုးတာနဲ့အမျှ ကျယ်လာတဲ့ အနီးနား receptive field အတွင်းက feature တွေကို စုစည်းပြီး၊ ViT ကတော့ weight အမြင့်ဆုံး attention မျဉ်းကွေးတွေအတိုင်း ဝေးတဲ့ patch တွေဆီ တိုက်ရိုက် ချိတ်ဆက်ပါတယ်။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

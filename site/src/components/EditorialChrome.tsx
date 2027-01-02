@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BookOpen, Check, ChevronDown, ExternalLink, Github, Lightbulb, Menu, Search, X } from 'lucide-react';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import { GLOSSARY, findGlossaryEntry } from '../data/glossary';
 import { REFERENCES, findReference } from '../data/references';
 import { Tex } from './Math';
@@ -29,12 +30,36 @@ export const BrandMark: React.FC = () => (
   </svg>
 );
 
+export const LangToggle: React.FC = () => {
+  const { lang, setLang } = useExplainer();
+  return (
+    <div className="lang-toggle" role="group" aria-label={pick(lang, 'Language', 'ဘာသာစကား')}>
+      <button
+        type="button"
+        className={`lang-toggle-btn ${lang === 'en' ? 'active' : ''}`}
+        aria-pressed={lang === 'en'}
+        onClick={() => setLang('en')}
+      >
+        EN
+      </button>
+      <button
+        type="button"
+        className={`lang-toggle-btn ${lang === 'my' ? 'active' : ''}`}
+        aria-pressed={lang === 'my'}
+        onClick={() => setLang('my')}
+      >
+        မြန်မာ
+      </button>
+    </div>
+  );
+};
+
 export const SidebarNav: React.FC<{
   items: NavItem[];
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }> = ({ items, mobileOpen, onCloseMobile }) => {
-  const { activeSection, exploredSections, openGlossary } = useExplainer();
+  const { lang, activeSection, exploredSections, openGlossary } = useExplainer();
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -53,18 +78,29 @@ export const SidebarNav: React.FC<{
           <span>Looped Vision</span>
         </a>
         {mobileOpen && (
-          <button type="button" className="icon-btn" onClick={onCloseMobile} aria-label="Close navigation">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onCloseMobile}
+            aria-label={pick(lang, 'Close navigation', 'မာတိကာ ပိတ်ရန်')}
+          >
             <X size={16} />
           </button>
         )}
       </div>
 
       <div className="sidebar-kicker">
-        <span>Contents</span>
-        <span className="tabular">{exploredSections.length}/{items.length} explored</span>
+        <span>{pick(lang, 'Contents', 'အခန်းများ')}</span>
+        <span className="tabular">
+          {pick(
+            lang,
+            `${exploredSections.length}/${items.length} explored`,
+            `${exploredSections.length}/${items.length} ဖတ်ပြီး`
+          )}
+        </span>
       </div>
 
-      <nav aria-label="Section contents" className="sidebar-nav-list">
+      <nav aria-label={pick(lang, 'Section contents', 'အခန်း မာတိကာ')} className="sidebar-nav-list">
         {items.map((it) => {
           const isActive = it.id === activeSection;
           const isDone = exploredSections.includes(it.id);
@@ -78,7 +114,11 @@ export const SidebarNav: React.FC<{
               <span className="sidebar-num">{it.short}</span>
               <span className="sidebar-label">{it.label}</span>
               {isDone && (
-                <span className="sidebar-done" title="Explored" aria-label="Explored">
+                <span
+                  className="sidebar-done"
+                  title={pick(lang, 'Explored', 'ဖတ်ပြီး')}
+                  aria-label={pick(lang, 'Explored', 'ဖတ်ပြီး')}
+                >
                   <Check size={11} strokeWidth={2.5} />
                 </span>
               )}
@@ -88,6 +128,7 @@ export const SidebarNav: React.FC<{
       </nav>
 
       <div className="sidebar-foot">
+        <LangToggle />
         <button
           type="button"
           className="sidebar-foot-btn"
@@ -97,11 +138,17 @@ export const SidebarNav: React.FC<{
           }}
         >
           <BookOpen size={13} />
-          <span>Glossary ({GLOSSARY.length} terms)</span>
+          <span>
+            {pick(
+              lang,
+              `Glossary (${GLOSSARY.length} terms)`,
+              `ဝေါဟာရအဘိဓာန် (${GLOSSARY.length} ခု)`
+            )}
+          </span>
         </button>
         <a href={REPO_URL} target="_blank" rel="noreferrer" className="sidebar-foot-link">
           <Github size={13} />
-          <span>Source code</span>
+          <span>{pick(lang, 'Source code', 'Source code')}</span>
           <ExternalLink size={10} />
         </a>
         <a
@@ -110,7 +157,7 @@ export const SidebarNav: React.FC<{
           rel="noreferrer"
           className="sidebar-foot-link"
         >
-          <span>Colab notebooks</span>
+          <span>{pick(lang, 'Colab notebooks', 'Colab notebook များ')}</span>
           <ExternalLink size={10} />
         </a>
       </div>
@@ -119,12 +166,17 @@ export const SidebarNav: React.FC<{
 
   return (
     <>
-      <aside className="sidebar-desktop" aria-label="Section navigation">
+      <aside className="sidebar-desktop" aria-label={pick(lang, 'Section navigation', 'အခန်း လမ်းညွှန်')}>
         {content}
       </aside>
       {mobileOpen && (
         <div className="sidebar-backdrop" onClick={onCloseMobile} role="presentation">
-          <aside className="sidebar-drawer" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Sections">
+          <aside
+            className="sidebar-drawer"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label={pick(lang, 'Sections', 'အခန်းများ')}
+          >
             {content}
           </aside>
         </div>
@@ -137,7 +189,7 @@ export const TopNavBar: React.FC<{
   items: NavItem[];
   onOpenMobileSidebar: () => void;
 }> = ({ items, onOpenMobileSidebar }) => {
-  const { activeSection, openGlossary } = useExplainer();
+  const { lang, activeSection, openGlossary } = useExplainer();
   const [menuOpen, setMenuOpen] = useState(false);
   const [progress, setProgress] = useState(0);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
@@ -181,7 +233,7 @@ export const TopNavBar: React.FC<{
             type="button"
             className="top-nav-mobile-btn"
             onClick={onOpenMobileSidebar}
-            aria-label="Open navigation"
+            aria-label={pick(lang, 'Open navigation', 'မာတိကာ ဖွင့်ရန်')}
           >
             <Menu size={16} />
           </button>
@@ -198,7 +250,7 @@ export const TopNavBar: React.FC<{
                 {current?.short}
               </span>
               <span style={{ color: 'var(--border-strong)' }}>/</span>
-              <span className="top-nav-crumb">{current?.label ?? 'Contents'}</span>
+              <span className="top-nav-crumb">{current?.label ?? pick(lang, 'Contents', 'အခန်းများ')}</span>
               <ChevronDown size={12} style={{ flexShrink: 0 }} />
             </button>
             {menuOpen && (
@@ -220,9 +272,10 @@ export const TopNavBar: React.FC<{
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          <LangToggle />
           <button type="button" className="top-nav-btn" onClick={() => openGlossary('')}>
             <BookOpen size={13} />
-            <span>Glossary</span>
+            <span>{pick(lang, 'Glossary', 'ဝေါဟာရ')}</span>
           </button>
           <span className="top-nav-step tabular">
             {currentIdx + 1} / {items.length}
@@ -245,7 +298,7 @@ function computePopoverAlign(el: HTMLElement | null, popoverWidth = 320): 'left'
 }
 
 export const Term: React.FC<{ id: string; children: React.ReactNode }> = ({ id, children }) => {
-  const { openGlossary } = useExplainer();
+  const { isMy, openGlossary } = useExplainer();
   const entry = findGlossaryEntry(id);
   const ref = entry?.refId ? findReference(entry.refId) : undefined;
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -298,9 +351,9 @@ export const Term: React.FC<{ id: string; children: React.ReactNode }> = ({ id, 
               </span>
             )}
           </span>
-          <span className="term-tooltip-def">{entry.definition}</span>
+          <span className="term-tooltip-def">{isMy ? entry.definitionMy : entry.definition}</span>
           <span className="term-tooltip-meta">
-            <span>{entry.sectionLabel}</span>
+            <span>{isMy ? entry.sectionLabelMy : entry.sectionLabel}</span>
             {ref && <span>{ref.shortLabel}</span>}
           </span>
         </span>
@@ -310,6 +363,7 @@ export const Term: React.FC<{ id: string; children: React.ReactNode }> = ({ id, 
 };
 
 export const Cite: React.FC<{ id: string; label?: string }> = ({ id, label }) => {
+  const { lang, isMy } = useExplainer();
   const ref = findReference(id);
   const [open, setOpen] = useState(false);
   const [align, setAlign] = useState<'left' | 'center' | 'right'>('center');
@@ -352,7 +406,7 @@ export const Cite: React.FC<{ id: string; label?: string }> = ({ id, label }) =>
         onClick={toggle}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={`Citation: ${ref.shortLabel}`}
+        aria-label={pick(lang, `Citation: ${ref.shortLabel}`, `ကိုးကားချက်: ${ref.shortLabel}`)}
       >
         [{label ?? ref.shortLabel}]
       </button>
@@ -366,14 +420,14 @@ export const Cite: React.FC<{ id: string; label?: string }> = ({ id, label }) =>
               type="button"
               className="icon-btn"
               onClick={() => setOpen(false)}
-              aria-label="Close citation"
+              aria-label={pick(lang, 'Close citation', 'ကိုးကားချက် ပိတ်ရန်')}
             >
               <X size={13} />
             </button>
           </span>
           <span className="cite-popover-title">{ref.title}</span>
           <span className="cite-popover-authors">{ref.authors}</span>
-          <span className="cite-popover-note">{ref.note}</span>
+          <span className="cite-popover-note">{isMy ? ref.noteMy : ref.note}</span>
           <span className="cite-popover-foot">
             <a
               href={ref.url}
@@ -381,7 +435,7 @@ export const Cite: React.FC<{ id: string; label?: string }> = ({ id, label }) =>
               rel="noreferrer"
               className="cite-popover-link"
             >
-              <span>Open source</span>
+              <span>{pick(lang, 'Open source', 'မူရင်းဖွင့်ရန်')}</span>
               <ExternalLink size={11} />
             </a>
           </span>
@@ -391,28 +445,31 @@ export const Cite: React.FC<{ id: string; label?: string }> = ({ id, label }) =>
   );
 };
 
-export const ReferencesList: React.FC<{ compact?: boolean }> = ({ compact = false }) => (
-  <ol className={`ref-list ${compact ? 'compact' : ''}`}>
-    {REFERENCES.map((ref, idx) => (
-      <li key={ref.id} id={`ref-${ref.id}`} className="ref-item">
-        <span className="ref-num tabular">{String(idx + 1).padStart(2, '0')}</span>
-        <div className="ref-body">
-          <a href={ref.url} target="_blank" rel="noreferrer" className="ref-title-link">
-            <span>{ref.title}</span>
-            <ExternalLink size={11} style={{ flexShrink: 0 }} />
-          </a>
-          <div className="ref-meta">
-            {ref.authors} ({ref.year}). {ref.venue}.
+export const ReferencesList: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
+  const { isMy } = useExplainer();
+  return (
+    <ol className={`ref-list ${compact ? 'compact' : ''}`}>
+      {REFERENCES.map((ref, idx) => (
+        <li key={ref.id} id={`ref-${ref.id}`} className="ref-item">
+          <span className="ref-num tabular">{String(idx + 1).padStart(2, '0')}</span>
+          <div className="ref-body">
+            <a href={ref.url} target="_blank" rel="noreferrer" className="ref-title-link">
+              <span>{ref.title}</span>
+              <ExternalLink size={11} style={{ flexShrink: 0 }} />
+            </a>
+            <div className="ref-meta">
+              {ref.authors} ({ref.year}). {ref.venue}.
+            </div>
+            {!compact && <div className="ref-note">{isMy ? ref.noteMy : ref.note}</div>}
           </div>
-          {!compact && <div className="ref-note">{ref.note}</div>}
-        </div>
-      </li>
-    ))}
-  </ol>
-);
+        </li>
+      ))}
+    </ol>
+  );
+};
 
 export const GlossaryDrawer: React.FC = () => {
-  const { glossaryOpen, closeGlossary, glossaryQuery, setGlossaryQuery } = useExplainer();
+  const { lang, isMy, glossaryOpen, closeGlossary, glossaryQuery, setGlossaryQuery } = useExplainer();
 
   useEffect(() => {
     if (!glossaryOpen) return;
@@ -431,6 +488,7 @@ export const GlossaryDrawer: React.FC = () => {
         g.id.toLowerCase().includes(q) ||
         g.term.toLowerCase().includes(q) ||
         g.definition.toLowerCase().includes(q) ||
+        g.definitionMy.toLowerCase().includes(q) ||
         (g.aliases ?? []).some((a) => a.toLowerCase().includes(q))
     );
   }, [glossaryQuery]);
@@ -443,18 +501,27 @@ export const GlossaryDrawer: React.FC = () => {
         className="drawer-panel"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label="Glossary"
+        aria-label={pick(lang, 'Glossary', 'ဝေါဟာရအဘိဓာန်')}
       >
         <div className="drawer-head">
           <div>
-            <div className="drawer-kicker">Glossary</div>
+            <div className="drawer-kicker">{pick(lang, 'Glossary', 'ဝေါဟာရအဘိဓာန်')}</div>
             <div className="drawer-title">
               {filtered.length === GLOSSARY.length
-                ? `${GLOSSARY.length} terms`
-                : `Showing ${filtered.length} of ${GLOSSARY.length} terms`}
+                ? pick(lang, `${GLOSSARY.length} terms`, `ဝေါဟာရ ${GLOSSARY.length} ခု`)
+                : pick(
+                    lang,
+                    `Showing ${filtered.length} of ${GLOSSARY.length} terms`,
+                    `စုစုပေါင်း ${GLOSSARY.length} ခုထဲက ${filtered.length} ခု ပြနေပါတယ်`
+                  )}
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={closeGlossary} aria-label="Close glossary">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={closeGlossary}
+            aria-label={pick(lang, 'Close glossary', 'ဝေါဟာရအဘိဓာန် ပိတ်ရန်')}
+          >
             <X size={16} />
           </button>
         </div>
@@ -465,12 +532,17 @@ export const GlossaryDrawer: React.FC = () => {
             type="text"
             value={glossaryQuery}
             onChange={(e) => setGlossaryQuery(e.target.value)}
-            placeholder="Filter terms or symbols"
-            aria-label="Search glossary"
+            placeholder={pick(lang, 'Filter terms or symbols', 'ဝေါဟာရ သို့မဟုတ် သင်္ကေတ ရှာရန်')}
+            aria-label={pick(lang, 'Search glossary', 'ဝေါဟာရ ရှာဖွေရန်')}
             autoFocus
           />
           {glossaryQuery && (
-            <button type="button" className="icon-btn" onClick={() => setGlossaryQuery('')} aria-label="Clear search">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setGlossaryQuery('')}
+              aria-label={pick(lang, 'Clear search', 'ရှာဖွေမှု ရှင်းရန်')}
+            >
               <X size={13} />
             </button>
           )}
@@ -478,7 +550,9 @@ export const GlossaryDrawer: React.FC = () => {
 
         <div className="drawer-body">
           {filtered.length === 0 ? (
-            <div style={{ color: 'var(--ink-muted)', fontSize: 13 }}>No matching terms found.</div>
+            <div style={{ color: 'var(--ink-muted)', fontSize: 13 }}>
+              {pick(lang, 'No matching terms found.', 'ကိုက်ညီတဲ့ ဝေါဟာရ မတွေ့ပါ။')}
+            </div>
           ) : (
             filtered.map((entry) => {
               const ref = entry.refId ? findReference(entry.refId) : undefined;
@@ -492,10 +566,10 @@ export const GlossaryDrawer: React.FC = () => {
                       </span>
                     )}
                   </div>
-                  <p>{entry.definition}</p>
+                  <p>{isMy ? entry.definitionMy : entry.definition}</p>
                   <div className="glossary-links">
                     <a href={`#${entry.sectionId}`} onClick={closeGlossary} className="glossary-jump">
-                      See in {entry.sectionLabel} →
+                      {pick(lang, `See in ${entry.sectionLabel} →`, `${entry.sectionLabelMy} မှာ ကြည့်ရန် →`)}
                     </a>
                     {ref && (
                       <a
@@ -521,7 +595,7 @@ export const GlossaryDrawer: React.FC = () => {
 };
 
 export const MathDrawerPanel: React.FC = () => {
-  const { mathDrawer, closeMathDrawer } = useExplainer();
+  const { lang, mathDrawer, closeMathDrawer } = useExplainer();
 
   useEffect(() => {
     if (!mathDrawer) return;
@@ -544,10 +618,15 @@ export const MathDrawerPanel: React.FC = () => {
       >
         <div className="drawer-head">
           <div>
-            <div className="drawer-kicker">Equations &amp; Notation</div>
+            <div className="drawer-kicker">{pick(lang, 'Equations & Notation', 'ညီမျှခြင်းနဲ့ သင်္ကေတများ')}</div>
             <div className="drawer-title">{mathDrawer.title}</div>
           </div>
-          <button type="button" className="icon-btn" onClick={closeMathDrawer} aria-label="Close equations drawer">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={closeMathDrawer}
+            aria-label={pick(lang, 'Close equations drawer', 'ညီမျှခြင်း အကွက်ပိတ်ရန်')}
+          >
             <X size={16} />
           </button>
         </div>
@@ -585,10 +664,10 @@ export const GuidedMissions: React.FC<{
   activeId?: string;
   sectionId?: string;
 }> = ({ missions, activeId, sectionId }) => {
-  const { markExplored } = useExplainer();
+  const { lang, markExplored } = useExplainer();
   return (
     <div className="mission-bar">
-      <span className="mission-kicker">Presets</span>
+      <span className="mission-kicker">{pick(lang, 'Presets', 'အဆင်သင့် စမ်းသပ်ချက်')}</span>
       <div className="mission-chips">
         {missions.map((m, idx) => (
           <button
@@ -612,12 +691,15 @@ export const GuidedMissions: React.FC<{
 export const LiveTakeaway: React.FC<{
   tone?: 'blue' | 'terracotta' | 'viridian' | 'ochre' | 'danger';
   children: React.ReactNode;
-}> = ({ tone = 'blue', children }) => (
-  <div className={`live-takeaway ${tone}`}>
-    <span className="live-takeaway-label">Observation</span>
-    <span className="live-takeaway-text">{children}</span>
-  </div>
-);
+}> = ({ tone = 'blue', children }) => {
+  const { lang } = useExplainer();
+  return (
+    <div className={`live-takeaway ${tone}`}>
+      <span className="live-takeaway-label">{pick(lang, 'Observation', 'တွေ့ရှိချက်')}</span>
+      <span className="live-takeaway-text">{children}</span>
+    </div>
+  );
+};
 
 export interface ProbEntry {
   label: string;
@@ -672,12 +754,13 @@ export const PredictGate: React.FC<{
   options: PredictOption[];
   onReveal?: (optionId: string) => void;
 }> = ({ prompt, options, onReveal }) => {
+  const { lang } = useExplainer();
   const [picked, setPicked] = useState<string | null>(null);
   const chosen = options.find((o) => o.id === picked);
 
   return (
     <div className="predict-gate">
-      <div className="predict-kicker">Prediction</div>
+      <div className="predict-kicker">{pick(lang, 'Prediction', 'ကြိုတင်ခန့်မှန်းချက်')}</div>
       <div className="predict-prompt">{prompt}</div>
       <div className="predict-options">
         {options.map((opt) => (
@@ -696,7 +779,11 @@ export const PredictGate: React.FC<{
       </div>
       {chosen && (
         <div className="predict-feedback">
-          <strong>{chosen.isRight ? 'Matches data: ' : 'Measured result: '}</strong>
+          <strong>
+            {chosen.isRight
+              ? pick(lang, 'Matches data: ', 'ဒေတာနဲ့ ကိုက်ပါတယ်: ')
+              : pick(lang, 'Measured result: ', 'တိုင်းတာရလဒ်: ')}
+          </strong>
           {chosen.feedback}
         </div>
       )}
@@ -728,14 +815,17 @@ export const EditorialStage: React.FC<{
 export const LabPrompt: React.FC<{
   label?: string;
   children: React.ReactNode;
-}> = ({ label, children }) => (
-  <aside className="lab-prompt" aria-label={label ?? 'Interactive prompt'}>
-    <div className="lab-prompt-icon" aria-hidden="true">
-      <Lightbulb size={15} strokeWidth={2} />
-    </div>
-    <div className="lab-prompt-body">
-      {label && <div className="lab-prompt-kicker">{label}</div>}
-      <div className="lab-prompt-text">{children}</div>
-    </div>
-  </aside>
-);
+}> = ({ label, children }) => {
+  const { lang } = useExplainer();
+  return (
+    <aside className="lab-prompt" aria-label={label ?? pick(lang, 'Interactive prompt', 'စမ်းသပ်ရန် လမ်းညွှန်')}>
+      <div className="lab-prompt-icon" aria-hidden="true">
+        <Lightbulb size={15} strokeWidth={2} />
+      </div>
+      <div className="lab-prompt-body">
+        {label && <div className="lab-prompt-kicker">{label}</div>}
+        <div className="lab-prompt-text">{children}</div>
+      </div>
+    </aside>
+  );
+};

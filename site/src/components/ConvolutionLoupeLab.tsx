@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Lock, RotateCcw, Unlock } from 'lucide-react';
 import { Act1CompareData, Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import { EditorialStage, GuidedMissions, LiveTakeaway, MathDrawerTrigger } from './EditorialChrome';
 import { PALETTE, divergingRgb } from '../styles/palette';
 import { Tex } from './Math';
@@ -120,7 +121,7 @@ const RgbTile: React.FC<{ rgb: number[][][]; size?: number }> = ({ rgb, size = 3
 };
 
 export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => {
-  const { selectedSampleIdx, markExplored } = useExplainer();
+  const { lang, selectedSampleIdx, markExplored } = useExplainer();
   const [mode, setMode] = useState<'loupe' | 'compare'>('loupe');
   const [source, setSource] = useState<InputSource>('photo');
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -142,6 +143,29 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
   const [activePipeStage, setActivePipeStage] = useState<number>(1);
   const [photoGray, setPhotoGray] = useState<Float32Array | null>(null);
   const [imgObj, setImgObj] = useState<HTMLImageElement | null>(null);
+
+  const presetLabel = (id: string, en: string) => {
+    if (id === 'edge') return pick(lang, en, 'ဒေါင်လိုက် အနား (Vertical Edge)');
+    if (id === 'blur') return pick(lang, en, 'မှုန်ဝါး (Blur)');
+    if (id === 'sharpen') return pick(lang, en, 'အနားထက် (Sharpen)');
+    return en;
+  };
+
+  const sourceLabel = (src: InputSource) => {
+    if (src === 'photo') return pick(lang, 'Photo', 'ဓာတ်ပုံ');
+    if (src === 'edge') return pick(lang, 'Vertical Edge', 'ဒေါင်လိုက် အနား (Vertical Edge)');
+    if (src === 'checker') return pick(lang, 'Checker', 'စစ်တုရင်ကွက်');
+    if (src === 'ring') return pick(lang, 'Ring', 'အဝိုင်းကွင်း');
+    return pick(lang, 'Cross', 'ကြက်ခြေခတ်');
+  };
+
+  const displayKernelLabel = (lbl: string) => {
+    if (lbl === 'Custom edited') return pick(lang, lbl, 'ကိုယ်တိုင် ပြင်ထား');
+    if (lbl === 'Vertical Edge') return pick(lang, lbl, 'ဒေါင်လိုက် အနား (Vertical Edge)');
+    if (lbl === 'Smooth Blur') return pick(lang, lbl, 'မှုန်ဝါး (Blur)');
+    if (lbl === 'Center Sharpen') return pick(lang, lbl, 'အနားထက် (Sharpen)');
+    return lbl;
+  };
 
   const dwKernels = internals?.filters.cnnLoopDw5x5 ?? [];
   const trainedAlpha = internals?.filters.cnnInjectionBalance?.x0Share ?? 0.49;
@@ -349,7 +373,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
   const missions = [
     {
       id: 'no-anchor',
-      label: 'Zero input recall (α = 0, t = 10)',
+      label: pick(lang, 'Zero input recall (α = 0, t = 10)', 'Input recall သုည (α = 0, t = 10)'),
       onClick: () => {
         setMode('loupe');
         setAlpha(0);
@@ -361,7 +385,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     },
     {
       id: 'balanced',
-      label: 'Trained α and γ',
+      label: pick(lang, 'Trained α and γ', 'လေ့ကျင့်ထားတဲ့ α နဲ့ γ'),
       onClick: () => {
         setMode('loupe');
         setAlpha(Number(trainedAlpha.toFixed(2)));
@@ -373,7 +397,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     },
     {
       id: 'overdrive',
-      label: 'High residual scale (γ = 0.55)',
+      label: pick(lang, 'High residual scale (γ = 0.55)', 'Residual scale အမြင့် (γ = 0.55)'),
       onClick: () => {
         setMode('loupe');
         setAlpha(0.25);
@@ -416,13 +440,17 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
   const pipelineStages = [
     {
-      title: '1. Blend [hₜ₋₁, x₀]',
+      title: pick(lang, '1. Blend [hₜ₋₁, x₀]', '1. [hₜ₋₁, x₀] ပေါင်းစပ်'),
       shape: '(192, 16, 16)',
       normLabel: '‖uₜ‖₂',
       normVal: pipeNorms.afterInject,
       color: PALETTE.recall,
       softBg: PALETTE.recallSoft,
-      detail: `Concatenates hₜ₋₁ (${pipeHIn !== undefined ? `‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)}` : 'n/a'}) with fixed stem x₀ into (384, 16, 16), then projects via 1×1 conv to (192, 16, 16) with mean L2 norm ${pipeNorms.afterInject !== undefined ? pipeNorms.afterInject.toFixed(1) : 'n/a'}. Trained static weight share on x₀ is ${(trainedAlpha * 100).toFixed(1)}% (controlled by Input Recall α below).`,
+      detail: pick(
+        lang,
+        `Concatenates hₜ₋₁ (${pipeHIn !== undefined ? `‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)}` : 'n/a'}) with fixed stem x₀ into (384, 16, 16), then projects via 1×1 conv to (192, 16, 16) with mean L2 norm ${pipeNorms.afterInject !== undefined ? pipeNorms.afterInject.toFixed(1) : 'n/a'}. Trained static weight share on x₀ is ${(trainedAlpha * 100).toFixed(1)}% (controlled by Input Recall α below).`,
+        `hₜ₋₁ (${pipeHIn !== undefined ? `‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)}` : 'n/a'}) နဲ့ ပုံသေ stem x₀ ကို (384, 16, 16) အဖြစ် တွဲပြီး 1×1 conv နဲ့ (192, 16, 16) သို့ ပြန်ချုံ့ပါတယ် (ပျမ်းမျှ L2 norm ${pipeNorms.afterInject !== undefined ? pipeNorms.afterInject.toFixed(1) : 'n/a'})။ လေ့ကျင့်ထားတဲ့ x₀ အပေါ် Static weight ဝေစုက ${(trainedAlpha * 100).toFixed(1)}% ဖြစ်ပြီး အောက်က Input Recall (α) နဲ့ စမ်းနိုင်ပါတယ်။`
+      ),
     },
     {
       title: '2. 5×5 DWConv',
@@ -431,7 +459,11 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
       normVal: pipeNorms.afterSpatial,
       color: PALETTE.cnn,
       softBg: PALETTE.cnnSoft,
-      detail: `Applies one 5×5 depthwise spatial kernel per channel across the 16×16 grid (mean L2 norm ${pipeNorms.afterSpatial !== undefined ? pipeNorms.afterSpatial.toFixed(1) : 'n/a'} at pass t = ${steps}). The 1-channel patch × kernel simulator below isolates this spatial filter.`,
+      detail: pick(
+        lang,
+        `Applies one 5×5 depthwise spatial kernel per channel across the 16×16 grid (mean L2 norm ${pipeNorms.afterSpatial !== undefined ? pipeNorms.afterSpatial.toFixed(1) : 'n/a'} at pass t = ${steps}). The 1-channel patch × kernel simulator below isolates this spatial filter.`,
+        `16×16 grid ပေါ်မှာ channel တစ်ခုချင်းစီကို 5×5 depthwise spatial kernel တစ်ခုစီ သုံးပါတယ် (pass t = ${steps} မှာ ပျမ်းမျှ L2 norm ${pipeNorms.afterSpatial !== undefined ? pipeNorms.afterSpatial.toFixed(1) : 'n/a'})။ အောက်က 1-channel patch × kernel စမ်းသပ်စက်က ဒီ filter အပိုင်းကိုပဲ သီးသန့် ခွဲပြထားပါတယ်။`
+      ),
     },
     {
       title: '3. Channel MLP',
@@ -440,7 +472,11 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
       normVal: pipeNorms.afterMlp,
       color: PALETTE.ochre,
       softBg: PALETTE.ochreSoft,
-      detail: `Runs LayerNorm and a pointwise 192 → 768 → 192 GELU MLP at every spatial cell (mean L2 norm ${pipeNorms.afterMlp !== undefined ? pipeNorms.afterMlp.toFixed(1) : 'n/a'}). Channels mix at each coordinate independently while spatial shape stays (192, 16, 16).`,
+      detail: pick(
+        lang,
+        `Runs LayerNorm and a pointwise 192 → 768 → 192 GELU MLP at every spatial cell (mean L2 norm ${pipeNorms.afterMlp !== undefined ? pipeNorms.afterMlp.toFixed(1) : 'n/a'}). Channels mix at each coordinate independently while spatial shape stays (192, 16, 16).`,
+        `spatial အကွက်တိုင်းမှာ LayerNorm နဲ့ pointwise 192 → 768 → 192 GELU MLP ကို run ပါတယ် (ပျမ်းမျှ L2 norm ${pipeNorms.afterMlp !== undefined ? pipeNorms.afterMlp.toFixed(1) : 'n/a'})။ shape က (192, 16, 16) အတိုင်းပဲ ကျန်ပြီး နေရာတစ်ခုချင်းစီမှာ channel တွေ ရောစပ်ပေးပါတယ်။`
+      ),
     },
     {
       title: '4. hₜ₋₁ + γ⊙Δ',
@@ -449,15 +485,21 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
       normVal: pipeNorms.scaledDelta,
       color: PALETTE.vit,
       softBg: PALETTE.vitSoft,
-      detail: `Multiplies the MLP update by learned LayerScale gain γ ≈ ${trainedGamma.toFixed(2)} (mean L2 norm ${pipeNorms.scaledDelta !== undefined ? pipeNorms.scaledDelta.toFixed(1) : 'n/a'}${pipeRelStepPct ? `, ${pipeRelStepPct}% of incoming ‖hₜ₋₁‖` : ''}) and adds it back to hₜ₋₁ (modeled by Residual Scale γ below).`,
+      detail: pick(
+        lang,
+        `Multiplies the MLP update by learned LayerScale gain γ ≈ ${trainedGamma.toFixed(2)} (mean L2 norm ${pipeNorms.scaledDelta !== undefined ? pipeNorms.scaledDelta.toFixed(1) : 'n/a'}${pipeRelStepPct ? `, ${pipeRelStepPct}% of incoming ‖hₜ₋₁‖` : ''}) and adds it back to hₜ₋₁ (modeled by Residual Scale γ below).`,
+        `MLP update ကို သင်ယူထားတဲ့ LayerScale gain γ ≈ ${trainedGamma.toFixed(2)} နဲ့ မြှောက်ပြီး (ပျမ်းမျှ L2 norm ${pipeNorms.scaledDelta !== undefined ? pipeNorms.scaledDelta.toFixed(1) : 'n/a'}${pipeRelStepPct ? `၊ ဝင်လာတဲ့ ‖hₜ₋₁‖ ရဲ့ ${pipeRelStepPct}%` : ''}) hₜ₋₁ ဆီ ပြန်ပေါင်းပါတယ် (အောက်က Residual Scale γ နဲ့ စမ်းနိုင်ပါတယ်)။`
+      ),
     },
   ];
   const selectedPipeStage = pipelineStages[activePipeStage] ?? pipelineStages[0];
 
   if (!internals) {
     return (
-      <EditorialStage label="Figure 3" title="Iterating a 5×5 Depthwise Filter">
-        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading filter banks...</div>
+      <EditorialStage label="Figure 3" title={pick(lang, 'Iterating a 5×5 Depthwise Filter', '5×5 Depthwise Filter ကို ထပ်ခါထပ်ခါ သုံးခြင်း')}>
+        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>
+          {pick(lang, 'Loading filter banks...', 'Filter တွေ တင်နေပါတယ်...')}
+        </div>
       </EditorialStage>
     );
   }
@@ -466,26 +508,47 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
     <EditorialStage
       id="fig-anatomy"
       label="Figure 3"
-      title="Iterating a 5×5 Depthwise Filter"
+      title={pick(lang, 'Iterating a 5×5 Depthwise Filter', '5×5 Depthwise Filter ကို ထပ်ခါထပ်ခါ သုံးခြင်း')}
       controls={
         <div className="seg-group" role="tablist">
           <button type="button" className={`seg-btn ${mode === 'loupe' ? 'active' : ''}`} onClick={() => setMode('loupe')}>
-            Patch × Kernel Simulator
+            {pick(lang, 'Patch × Kernel Simulator', 'Patch × Kernel စမ်းသပ်စက်')}
           </button>
           <button type="button" className={`seg-btn ${mode === 'compare' ? 'active' : ''}`} onClick={() => setMode('compare')}>
-            Deep vs. Looped &amp; Substep Norms
+            {pick(lang, 'Deep vs. Looped & Substep Norms', 'Deep vs. Looped နဲ့ Substep Norm တွေ')}
           </button>
         </div>
       }
       caption={
         <>
-          The 36 depthwise kernels and all substep norms come from the trained PyTorch checkpoints (Tesla T4). The right canvas runs a <strong>1-channel grayscale simulator</strong> with bounded <code>tanh</code> updates to isolate the effects of input recall <code>α</code> and residual scale <code>γ</code>; full 192-channel ONNX inference is available in Section 05.
+          {pick(
+            lang,
+            <>
+              The 36 depthwise kernels and all substep norms come from the trained PyTorch checkpoints (Tesla T4). The right canvas runs a <strong>1-channel grayscale simulator</strong> with bounded <code>tanh</code> updates to isolate the effects of input recall <code>α</code> and residual scale <code>γ</code>; full 192-channel ONNX inference is available in Section 05.
+            </>,
+            <>
+              ဒီ depthwise kernel 36 ခုနဲ့ substep norm အားလုံးက Tesla T4 ပေါ်မှာ လေ့ကျင့်ထားတဲ့ PyTorch checkpoint တွေကနေ တိုက်ရိုက် ယူထားတာပါ။ ညာဘက် canvas ကတော့ input recall <code>α</code> နဲ့ residual scale <code>γ</code> တို့ရဲ့ သက်ရောက်မှုကို သီးသန့် မြင်နိုင်ဖို့ <code>tanh</code> ကန့်သတ်ထားတဲ့ <strong>1-channel grayscale စမ်းသပ်စက်</strong> ဖြစ်ပါတယ်။ 192-channel ONNX inference အပြည့်အစုံကို အခန်း 05 မှာ စမ်းနိုင်ပါတယ်။
+            </>
+          )}
           <br />
-          <MathDrawerTrigger label="Show block update equations" title="Shared Block Dataflow">
-            <p>Both looped architectures inject stem features <Tex tex="x_0" /> and scale residual updates with LayerScale <Tex tex="\gamma" />:</p>
+          <MathDrawerTrigger
+            label={pick(lang, 'Show block update equations', 'Block ပြောင်းလဲမှု ညီမျှခြင်းတွေ ကြည့်ရန်')}
+            title={pick(lang, 'Shared Block Dataflow', 'မျှဝေသုံး Block Dataflow')}
+          >
+            <p>
+              {pick(
+                lang,
+                <>Both looped architectures inject stem features <Tex tex="x_0" /> and scale residual updates with LayerScale <Tex tex="\gamma" />:</>,
+                <>Looped architecture နှစ်ခုလုံးက stem feature <Tex tex="x_0" /> ကို ပြန်ထည့်ပေးပြီး residual update ကို LayerScale <Tex tex="\gamma" /> နဲ့ ချိန်ညှိပါတယ်:</>
+              )}
+            </p>
             <Tex display tex="u_t = W_{\text{inj}}[h_{t-1};\, x_0], \qquad h_t = h_{t-1} + \gamma \odot \text{MLP}(\text{LN}(\text{Spatial}(u_t)))" />
             <p>
-              Without normalizing <Tex tex="h_{t-1}" /> inside <Tex tex="[h_{t-1};\, x_0]" />, growth in <Tex tex="\|h_t\|_2" /> relative to fixed <Tex tex="\|x_0\|_2" /> causes the effective share of <Tex tex="x_0" /> to decay as <Tex tex="1/t" />.
+              {pick(
+                lang,
+                <>Without normalizing <Tex tex="h_{t-1}" /> inside <Tex tex="[h_{t-1};\, x_0]" />, growth in <Tex tex="\|h_t\|_2" /> relative to fixed <Tex tex="\|x_0\|_2" /> causes the effective share of <Tex tex="x_0" /> to decay as <Tex tex="1/t" />.</>,
+                <><Tex tex="[h_{t-1};\, x_0]" /> အတွင်းမှာ <Tex tex="h_{t-1}" /> ကို normalize မလုပ်ထားရင် ပုံသေ <Tex tex="\|x_0\|_2" /> နဲ့ ယှဉ်တဲ့အခါ <Tex tex="\|h_t\|_2" /> ကြီးလာတာနဲ့အမျှ <Tex tex="x_0" /> ရဲ့ လက်တွေ့ ဝေစုက <Tex tex="1/t" /> အတိုင်း လျော့ကျသွားပါတယ်။</>
+              )}
             </p>
           </MathDrawerTrigger>
         </>
@@ -514,15 +577,18 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
               }}
             >
               <span style={{ fontSize: 12, fontWeight: 600, color: PALETTE.ink }}>
-                4-Stage ConvNeXt Block Pipeline · Tensor{' '}
+                {pick(lang, '4-Stage ConvNeXt Block Pipeline · Tensor ', 'အဆင့် 4 ဆင့်ပါ ConvNeXt Block Pipeline · Tensor ')}
                 <code style={{ fontSize: 11 }}>(192, 16, 16)</code>
               </span>
               <span
                 className="tabular"
                 style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, color: PALETTE.inkMuted }}
               >
-                Measured checkpoint norms at pass t = {steps}
-                {pipeHIn !== undefined ? ` (incoming ‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)})` : ''}
+                {pick(
+                  lang,
+                  `Measured checkpoint norms at pass t = ${steps}${pipeHIn !== undefined ? ` (incoming ‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)})` : ''}`,
+                  `pass t = ${steps} မှာ တိုင်းတာထားတဲ့ checkpoint norm တွေ${pipeHIn !== undefined ? ` (ဝင်လာတဲ့ ‖hₜ₋₁‖ = ${pipeHIn.toFixed(1)})` : ''}`
+                )}
               </span>
             </div>
 
@@ -634,14 +700,10 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
           {/* Source Switcher + Kernel Presets */}
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>Input:</span>
-              {([
-                ['photo', 'Photo'],
-                ['edge', 'Vertical Edge'],
-                ['checker', 'Checker'],
-                ['ring', 'Ring'],
-                ['cross', 'Cross'],
-              ] as [InputSource, string][]).map(([id, lbl]) => (
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
+                {pick(lang, 'Input:', 'အဝင်ပုံ:')}
+              </span>
+              {(['photo', 'edge', 'checker', 'ring', 'cross'] as InputSource[]).map((id) => (
                 <button
                   key={id}
                   type="button"
@@ -652,7 +714,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                     setSource(id);
                   }}
                 >
-                  {lbl}
+                  {sourceLabel(id)}
                 </button>
               ))}
             </div>
@@ -671,7 +733,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                     setKernelLabel(p.label);
                   }}
                 >
-                  {p.label}
+                  {presetLabel(p.id, p.label)}
                 </button>
               ))}
               <button
@@ -686,7 +748,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                   }
                 }}
               >
-                <RotateCcw size={10} /> Reset
+                <RotateCcw size={10} /> {pick(lang, 'Reset', 'ပြန်ထားပါ')}
               </button>
             </div>
           </div>
@@ -695,7 +757,9 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
           <div className="grid-2" style={{ alignItems: 'start', marginBottom: 16 }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-                <span>Input ({source === 'photo' ? meta?.trueClass ?? 'photo' : source})</span>
+                <span>
+                  {pick(lang, 'Input', 'အဝင်ပုံ')} ({source === 'photo' ? meta?.trueClass ?? pick(lang, 'photo', 'ဓာတ်ပုံ') : sourceLabel(source)})
+                </span>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, fontWeight: 400 }}>
                   5×5 loupe · ({loupe[0]}, {loupe[1]})
                 </span>
@@ -719,16 +783,20 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 600, marginBottom: 6, gap: 6, flexWrap: 'wrap' }}>
-                <span>1-Channel Loop Output (t = {steps})</span>
+                <span>{pick(lang, `1-Channel Loop Output (t = ${steps})`, `1-Channel Loop အထွက် (t = ${steps})`)}</span>
                 <button
                   type="button"
                   className={`chip-btn ${lockScale ? 'recall-active' : ''}`}
                   style={{ padding: '2px 7px', fontSize: 10.4 }}
                   onClick={() => setLockScale((v) => !v)}
-                  title="Lock color brightness to pass 1 so norm growth and fading stay visible"
+                  title={pick(
+                    lang,
+                    'Lock color brightness to pass 1 so norm growth and fading stay visible',
+                    'norm တက်တာနဲ့ မှိန်သွားတာကို မြင်သာဖို့ အရောင်အလင်းကို pass 1 scale မှာ ကန့်သတ်ထားပါ'
+                  )}
                 >
                   {lockScale ? <Lock size={10} /> : <Unlock size={10} />}
-                  {lockScale ? 'Scale Locked to t=1' : 'Auto-scale'}
+                  {lockScale ? pick(lang, 'Scale Locked to t=1', 't=1 scale အသေ') : 'Auto-scale'}
                 </button>
               </div>
               <canvas
@@ -747,8 +815,8 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                 style={{ width: '100%', maxWidth: 260, aspectRatio: '1/1', display: 'block', border: `1px solid ${PALETTE.borderStrong}`, borderRadius: 6, cursor: 'crosshair', touchAction: 'none' }}
               />
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, color: outNormRatio > 2.5 ? PALETTE.danger : PALETTE.inkMuted, marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
-                norm ratio ‖h‖ / ‖x₀‖ = <strong>{outNormRatio.toFixed(2)}×</strong>
-                {outNormRatio > 2.5 && ' (diverging)'}
+                {pick(lang, 'norm ratio', 'norm အချိုး')} ‖h‖ / ‖x₀‖ = <strong>{outNormRatio.toFixed(2)}×</strong>
+                {outNormRatio > 2.5 && pick(lang, ' (diverging)', ' (အဆမတန် တက်နေ)')}
               </div>
             </div>
           </div>
@@ -799,7 +867,10 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
             <div>
               <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, textAlign: 'center' }}>
-                {kernelLabel} <span style={{ fontWeight: 400, color: PALETTE.inkMuted }}>(drag cell)</span>
+                {displayKernelLabel(kernelLabel)}{' '}
+                <span style={{ fontWeight: 400, color: PALETTE.inkMuted }}>
+                  {pick(lang, '(drag cell)', '(အကွက်ကို ဆွဲပြောင်းပါ)')}
+                </span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 34px)', gap: 2, userSelect: 'none' }}>
                 {kernel.flatMap((row, r) =>
@@ -810,7 +881,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                         e.preventDefault();
                         editKernelCell(r, c, e.clientY, val);
                       }}
-                      title="Drag vertically to change this weight"
+                      title={pick(lang, 'Drag vertically to change this weight', 'ဒီ weight တန်ဖိုး ပြောင်းဖို့ အပေါ်အောက် ဆွဲပါ')}
                       style={{
                         height: 30,
                         background: `rgb(${divergingRgb(val).join(',')})`,
@@ -837,7 +908,9 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
             <span style={{ fontSize: 20, fontWeight: 700, color: PALETTE.inkMuted }}>=</span>
 
             <div>
-              <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, textAlign: 'center' }}>Products</div>
+              <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4, textAlign: 'center' }}>
+                {pick(lang, 'Products', 'မြှောက်လဒ်တွေ')}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 28px)', gap: 1.5 }}>
                 {patchStats.prods.map((p, i) => (
                   <div
@@ -862,7 +935,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
             <div style={{ textAlign: 'center', minWidth: 96 }}>
               <div style={{ fontSize: 10.2, fontFamily: 'var(--font-mono)', color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
-                Raw 1-pass sum
+                {pick(lang, 'Raw 1-pass sum', '1-pass စုစုပေါင်း')}
               </div>
               <div
                 className="tabular"
@@ -878,7 +951,11 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                 {patchStats.sum.toFixed(2)}
               </div>
               <div style={{ fontSize: 10.2, color: PALETTE.inkMuted }}>
-                {patchStats.sum > 0.6 ? 'positive response' : patchStats.sum < -0.6 ? 'negative response' : 'near-zero sum'}
+                {patchStats.sum > 0.6
+                  ? pick(lang, 'positive response', 'အပေါင်း တုံ့ပြန်မှု')
+                  : patchStats.sum < -0.6
+                    ? pick(lang, 'negative response', 'အနုတ် တုံ့ပြန်မှု')
+                    : pick(lang, 'near-zero sum', 'သုညနီးပါး')}
               </div>
             </div>
           </div>
@@ -886,7 +963,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
           {/* Loop Simulator Parameters */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, padding: '12px 0', borderTop: `1px solid ${PALETTE.border}`, borderBottom: `1px solid ${PALETTE.border}`, marginBottom: 14 }}>
             <label className="slider-wrap" style={{ justifyContent: 'space-between' }}>
-              <span>Loops <strong>t = {steps}</strong></span>
+              <span>{pick(lang, 'Loops', 'Loop အကြိမ်')} <strong>t = {steps}</strong></span>
               <input type="range" min={1} max={12} value={steps} onChange={(e) => { markExplored('sec-kernel'); setSteps(Number(e.target.value)); }} style={{ width: 118 }} />
             </label>
             <label className="slider-wrap" style={{ justifyContent: 'space-between' }}>
@@ -901,7 +978,11 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
           {/* 36 Trained 5x5 Kernels Picker */}
           <div style={{ fontSize: 11.6, fontWeight: 600, marginBottom: 6 }}>
-            Trained 5×5 Depthwise Kernels (36 channels, click to load)
+            {pick(
+              lang,
+              'Trained 5×5 Depthwise Kernels (36 channels, click to load)',
+              'လေ့ကျင့်ထားတဲ့ 5×5 Depthwise Kernel တွေ (channel 36 ခု၊ နှိပ်ပြီး ရွေးပါ)'
+            )}
           </div>
           <div className="filter-gallery">
             {dwKernels.map((k, idx) => (
@@ -913,7 +994,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                   markExplored('sec-kernel');
                   setSelectedIdx(idx);
                 }}
-                title={`Load kernel #${idx + 1}`}
+                title={pick(lang, `Load kernel #${idx + 1}`, `kernel #${idx + 1} ကို ရွေးပါ`)}
               >
                 <MiniKernel kernel={k} size={32} />
               </button>
@@ -933,18 +1014,24 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
               </button>
             </div>
             <div className="slider-wrap">
-              <span>Pass <strong>t = {normStep}</strong>/16{normStep > internals.trainSteps ? ' (extrapolated)' : ''}</span>
+              <span>Pass <strong>t = {normStep}</strong>/16{normStep > internals.trainSteps ? pick(lang, ' (extrapolated)', ' (extrapolation)') : ''}</span>
               <input type="range" min={1} max={16} value={normStep} onChange={(e) => { markExplored('sec-kernel'); setNormStep(Number(e.target.value)); }} style={{ width: 170 }} />
             </div>
           </div>
 
           <div className="anatomy-bars">
             {[
-              { label: '1. Incoming state hₜ₋₁', val: activeNorms.hIn, color: normArch === 'cnn' ? PALETTE.cnn : PALETTE.vit },
-              { label: '2. After x₀ injection', val: activeNorms.afterInject, color: PALETTE.recall },
-              { label: normArch === 'cnn' ? '3. After 5×5 DWConv' : '3. After Self-Attention', val: activeNorms.afterSpatial, color: PALETTE.deep },
-              { label: '4. After Channel MLP', val: activeNorms.afterMlp, color: PALETTE.ochre },
-              { label: '5. Scaled update γ ⊙ Δₜ', val: activeNorms.scaledDelta, color: PALETTE.vit },
+              { label: pick(lang, '1. Incoming state hₜ₋₁', '1. ဝင်လာတဲ့ state hₜ₋₁'), val: activeNorms.hIn, color: normArch === 'cnn' ? PALETTE.cnn : PALETTE.vit },
+              { label: pick(lang, '2. After x₀ injection', '2. x₀ ပြန်ထည့်ပြီးနောက်'), val: activeNorms.afterInject, color: PALETTE.recall },
+              {
+                label: normArch === 'cnn'
+                  ? pick(lang, '3. After 5×5 DWConv', '3. 5×5 DWConv ပြီးနောက်')
+                  : pick(lang, '3. After Self-Attention', '3. Self-Attention ပြီးနောက်'),
+                val: activeNorms.afterSpatial,
+                color: PALETTE.deep,
+              },
+              { label: pick(lang, '4. After Channel MLP', '4. Channel MLP ပြီးနောက်'), val: activeNorms.afterMlp, color: PALETTE.ochre },
+              { label: pick(lang, '5. Scaled update γ ⊙ Δₜ', '5. ချိန်ညှိထားတဲ့ update γ ⊙ Δₜ'), val: activeNorms.scaledDelta, color: PALETTE.vit },
             ].map((row) => (
               <div key={row.label} className="anatomy-bar-row">
                 <span style={{ fontWeight: 500, color: PALETTE.inkSecondary }}>{row.label}</span>
@@ -971,8 +1058,8 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                 <div style={{ width: `${bal.x0Share * 100}%`, background: PALETTE.recall }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-mono)', fontSize: 10.6, color: PALETTE.inkMuted, marginTop: 4 }}>
-                <span>Static weight share on state hₜ₋₁: {(bal.hShare * 100).toFixed(1)}%</span>
-                <span>Static weight share on input x₀: {(bal.x0Share * 100).toFixed(1)}%</span>
+                <span>{pick(lang, 'Static weight share on state hₜ₋₁:', 'hₜ₋₁ state အပေါ် static weight ဝေစု:')} {(bal.hShare * 100).toFixed(1)}%</span>
+                <span>{pick(lang, 'Static weight share on input x₀:', 'x₀ input အပေါ် static weight ဝေစု:')} {(bal.x0Share * 100).toFixed(1)}%</span>
               </div>
             </div>
           )}
@@ -981,14 +1068,14 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
           <div className="grid-2" style={{ alignItems: 'start' }}>
             <div>
               <div style={{ fontSize: 12.2, fontWeight: 600, marginBottom: 6 }}>
-                Standard 8-Layer CNN Kernels (click to load)
+                {pick(lang, 'Standard 8-Layer CNN Kernels (click to load)', 'သာမန် 8-Layer CNN Kernel တွေ (နှိပ်ပြီး ရွေးပါ)')}
               </div>
               {compare?.deepLayers?.filtersByLayer ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
                   {Object.entries(compare.deepLayers.filtersByLayer).map(([layer, ks]) => (
                     <div key={layer}>
                       <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.deep, marginBottom: 4 }}>
-                        Layer {layer} of 8
+                        {pick(lang, `Layer ${layer} of 8`, `Layer ${layer} / 8`)}
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 3 }}>
                         {ks.slice(0, 9).map((k, i) => (
@@ -996,7 +1083,7 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                             key={i}
                             type="button"
                             className="filter-tile"
-                            title={`Load Layer ${layer} kernel #${i + 1}`}
+                            title={pick(lang, `Load Layer ${layer} kernel #${i + 1}`, `Layer ${layer} kernel #${i + 1} ကို ရွေးပါ`)}
                             onClick={() => {
                               markExplored('sec-kernel');
                               setKernel(k.map((r) => [...r]));
@@ -1013,14 +1100,20 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
                 </div>
               ) : (
                 <div style={{ fontSize: 12, color: PALETTE.inkMuted, padding: '12px 0' }}>
-                  Deep 8-layer filter banks were not loaded from <code>act1_compare.json</code>.
+                  {pick(
+                    lang,
+                    <>Deep 8-layer filter banks were not loaded from <code>act1_compare.json</code>.</>,
+                    <><code>act1_compare.json</code> ကနေ 8-layer filter bank တွေကို မတင်နိုင်ပါ။</>
+                  )}
                 </div>
               )}
             </div>
 
             <div className="panel-rule-left">
               <div style={{ fontSize: 12.2, fontWeight: 600, marginBottom: 6 }}>
-                {normArch === 'cnn' ? 'RGB Stem Filters (3×3)' : 'ViT 8×8 RGB Patch Embedding Filters'}
+                {normArch === 'cnn'
+                  ? pick(lang, 'RGB Stem Filters (3×3)', 'RGB Stem Filter တွေ (3×3)')
+                  : pick(lang, 'ViT 8×8 RGB Patch Embedding Filters', 'ViT 8×8 RGB Patch Embedding Filter တွေ')}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(8, 1fr)', gap: 4 }}>
                 {(normArch === 'cnn' ? internals.filters.cnnStemRgb ?? [] : internals.filters.vitPatchRgb ?? []).slice(0, 24).map((rgb, i) => (
@@ -1036,21 +1129,45 @@ export const ConvolutionLoupeLab: React.FC<Props> = ({ internals, compare }) => 
 
       <LiveTakeaway tone={outNormRatio > 2.5 ? 'danger' : alpha < 0.08 ? 'ochre' : 'viridian'}>
         {mode === 'compare' ? (
-          <>
-            At pass <strong>t = {normStep}</strong>, the scaled residual update <strong>γ ⊙ Δₜ</strong> (bar 5) is a small fraction of the incoming state norm <strong>hₜ₋₁</strong> (bar 1), while the <code>x₀</code> injection branch supplies fixed stem features on every iteration.
-          </>
+          pick(
+            lang,
+            <>
+              At pass <strong>t = {normStep}</strong>, the scaled residual update <strong>γ ⊙ Δₜ</strong> (bar 5) is a small fraction of the incoming state norm <strong>hₜ₋₁</strong> (bar 1), while the <code>x₀</code> injection branch supplies fixed stem features on every iteration.
+            </>,
+            <>
+              Pass <strong>t = {normStep}</strong> မှာ ချိန်ညှိထားတဲ့ residual update <strong>γ ⊙ Δₜ</strong> (ဘား 5) ဟာ ဝင်လာတဲ့ state norm <strong>hₜ₋₁</strong> (ဘား 1) ရဲ့ အစိတ်အပိုင်း နည်းနည်းလေးပဲ ရှိပါတယ်။ တစ်ချိန်တည်းမှာ <code>x₀</code> injection လမ်းကြောင်းက pass တိုင်း ပုံသေ stem feature တွေကို ပြန်ထည့်ပေးနေပါတယ်။
+            </>
+          )
         ) : outNormRatio > 2.5 ? (
-          <>
-            The state norm ratio reached <strong>{outNormRatio.toFixed(1)}×</strong> relative to <code>x₀</code>. With the color scale locked to pass 1, a high residual scale (<strong>γ = {gamma.toFixed(2)}</strong>) saturates the output grid; the trained checkpoint uses <strong>γ ≈ {trainedGamma.toFixed(2)}</strong>.
-          </>
+          pick(
+            lang,
+            <>
+              The state norm ratio reached <strong>{outNormRatio.toFixed(1)}×</strong> relative to <code>x₀</code>. With the color scale locked to pass 1, a high residual scale (<strong>γ = {gamma.toFixed(2)}</strong>) saturates the output grid; the trained checkpoint uses <strong>γ ≈ {trainedGamma.toFixed(2)}</strong>.
+            </>,
+            <>
+              State norm အချိုးက <code>x₀</code> နဲ့ ယှဉ်ရင် <strong>{outNormRatio.toFixed(1)}×</strong> အထိ ရောက်သွားပါပြီ။ အရောင် scale ကို pass 1 မှာ ကန့်သတ်ထားတဲ့အခါ residual scale မြင့်တာကြောင့် (<strong>γ = {gamma.toFixed(2)}</strong>) အထွက် grid တန်ဖိုးတွေ ပြည့်လျှံကုန်ပါတယ်။ လေ့ကျင့်ထားတဲ့ checkpoint မှာတော့ <strong>γ ≈ {trainedGamma.toFixed(2)}</strong> ပဲ သုံးထားပါတယ်။
+            </>
+          )
         ) : alpha < 0.08 ? (
-          <>
-            At <strong>Input Recall α = {alpha.toFixed(2)}</strong>, each pass operates mainly on the previous state <code>hₜ₋₁</code>, so spatial edges blur or drift across iterations. Raising <code>α</code> toward the trained share (<strong>{trainedAlpha.toFixed(2)}</strong>) preserves contours from <code>x₀</code>.
-          </>
+          pick(
+            lang,
+            <>
+              At <strong>Input Recall α = {alpha.toFixed(2)}</strong>, each pass operates mainly on the previous state <code>hₜ₋₁</code>, so spatial edges blur or drift across iterations. Raising <code>α</code> toward the trained share (<strong>{trainedAlpha.toFixed(2)}</strong>) preserves contours from <code>x₀</code>.
+            </>,
+            <>
+              <strong>Input Recall α = {alpha.toFixed(2)}</strong> ဖြစ်နေချိန်မှာ pass တိုင်းက အရင် state <code>hₜ₋₁</code> အပေါ်မှာပဲ အဓိက တွက်တာကြောင့် အနားမျဉ်းတွေ မှုန်ဝါးလာတာ ဒါမှမဟုတ် ပုံပျက်သွားတာ တွေ့ရပါတယ်။ <code>α</code> ကို လေ့ကျင့်ထားတဲ့ ဝေစု (<strong>{trainedAlpha.toFixed(2)}</strong>) နား ပြန်မြှင့်ပေးရင် <code>x₀</code> က ပုံသဏ္ဌာန်တွေကို ထိန်းထားနိုင်ပါတယ်။
+            </>
+          )
         ) : (
-          <>
-            At loupe position <strong>({loupe[0]}, {loupe[1]})</strong>, the 5×5 dot product sums to <strong>{patchStats.sum >= 0 ? '+' : ''}{patchStats.sum.toFixed(2)}</strong>. Under zero-mean kernels such as <strong>Vertical Edge</strong>, positive and negative products cancel on uniform regions and add constructively across boundaries.
-          </>
+          pick(
+            lang,
+            <>
+              At loupe position <strong>({loupe[0]}, {loupe[1]})</strong>, the 5×5 dot product sums to <strong>{patchStats.sum >= 0 ? '+' : ''}{patchStats.sum.toFixed(2)}</strong>. Under zero-mean kernels such as <strong>Vertical Edge</strong>, positive and negative products cancel on uniform regions and add constructively across boundaries.
+            </>,
+            <>
+              Loupe နေရာ <strong>({loupe[0]}, {loupe[1]})</strong> မှာ 5×5 dot product စုစုပေါင်းက <strong>{patchStats.sum >= 0 ? '+' : ''}{patchStats.sum.toFixed(2)}</strong> ရပါတယ်။ <strong>ဒေါင်လိုက် အနား (Vertical Edge)</strong> လို ပျမ်းမျှ သုညရှိတဲ့ kernel တွေသုံးတဲ့အခါ ညီညာတဲ့ အရောင်ပြင်မှာ အပေါင်းနဲ့ အနုတ်တွေ ချေဖျက်သွားပြီး အနားမျဉ်းတွေမှာတော့ ပေါင်းစည်း အားကောင်းလာပါတယ်။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

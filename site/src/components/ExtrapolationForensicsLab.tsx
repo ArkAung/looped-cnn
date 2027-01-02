@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Eye, PenLine } from 'lucide-react';
 import { Act1BenchmarksData, Act1CompareData, Act1InternalsData, LoopingTransitions } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import { EditorialStage, LiveTakeaway, MathDrawerTrigger } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
 import { Tex } from './Math';
@@ -16,7 +17,7 @@ type XrayTab = 'illusion' | 'reality';
 type ModelChoice = 'iso_cnn_looped_1x8' | 'vit_looped' | 'stabilized';
 
 export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmarks, compare }) => {
-  const { markExplored } = useExplainer();
+  const { markExplored, lang } = useExplainer();
   const [revealed, setRevealed] = useState(false);
   const [sketchPts, setSketchPts] = useState<[number, number][]>([]);
   const [drawing, setDrawing] = useState(false);
@@ -99,8 +100,13 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
   if (!internals || !cnn || !vit) {
     return (
-      <EditorialStage label="Figure 6" title="Extrapolating Past Training Depth (t = 1..24)">
-        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>Loading validation sweep...</div>
+      <EditorialStage
+        label="Figure 6"
+        title={pick(lang, 'Extrapolating Past Training Depth (t = 1..24)', 'လေ့ကျင့်ထားတဲ့ depth ထက် ကျော်ပြီး loop ထပ်ပတ်ခြင်း (t = 1..24)')}
+      >
+        <div style={{ color: PALETTE.inkMuted, fontSize: 13 }}>
+          {pick(lang, 'Loading validation sweep...', 'validation sweep ကို တင်နေပါတယ်...')}
+        </div>
       </EditorialStage>
     );
   }
@@ -123,7 +129,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
     <EditorialStage
       id="fig-extrapolation"
       label="Figure 6"
-      title="Extrapolating Past Training Depth (t = 1..24)"
+      title={pick(lang, 'Extrapolating Past Training Depth (t = 1..24)', 'လေ့ကျင့်ထားတဲ့ depth ထက် ကျော်ပြီး loop ထပ်ပတ်ခြင်း (t = 1..24)')}
       controls={
         <div className="ctrl-row">
           {!revealed ? (
@@ -135,7 +141,12 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 setRevealed(true);
               }}
             >
-              <Eye size={11} /> Reveal Measured t = 9..{maxT} Data
+              <Eye size={11} />{' '}
+              {pick(
+                lang,
+                `Reveal Measured t = 9..${maxT} Data`,
+                `တိုင်းတာထားတဲ့ t = 9..${maxT} ဒေတာကို ဖွင့်ကြည့်ပါ`
+              )}
             </button>
           ) : (
             <button
@@ -146,7 +157,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 setSketchPts([]);
               }}
             >
-              <PenLine size={11} /> Reset Sketch
+              <PenLine size={11} /> {pick(lang, 'Reset Sketch', 'ဆွဲထားတာ ပြန်ဖျက်ပါ')}
             </button>
           )}
           {stab && revealed && (
@@ -155,22 +166,55 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
               className={`chip-btn ${showStabilized ? 'recall-active' : ''}`}
               onClick={() => setShowStabilized((v) => !v)}
             >
-              {showStabilized ? 'Stabilized Model: On' : 'Show Stabilized Model'}
+              {showStabilized
+                ? pick(lang, 'Stabilized Model: On', 'Stabilized Model: ဖွင့်ထား')
+                : pick(lang, 'Show Stabilized Model', 'Stabilized Model ပြပါ')}
             </button>
           )}
         </div>
       }
       caption={
         <>
-          <strong>Why accuracy degrades:</strong> Without normalizing <code>h</code> before recall concatenation, <code>‖hₜ‖₂</code> grows linearly with each pass while <code>‖Δhₜ‖₂</code> stays roughly constant. The ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> falls as <code>1/t</code> even though updates remain nonzero, and the fixed-norm <code>x₀</code> recall branch is progressively diluted.
+          {pick(
+            lang,
+            <>
+              <strong>Why accuracy degrades:</strong> Without normalizing <code>h</code> before recall concatenation, <code>‖hₜ‖₂</code> grows linearly with each pass while <code>‖Δhₜ‖₂</code> stays roughly constant. The ratio <code>‖Δhₜ‖ / ‖hₜ‖</code> falls as <code>1/t</code> even though updates remain nonzero, and the fixed-norm <code>x₀</code> recall branch is progressively diluted.
+            </>,
+            <>
+              <strong>accuracy ဘာလို့ ကျသွားလဲ:</strong> recall concatenation မလုပ်ခင် <code>h</code> ကို normalize မလုပ်ထားရင် pass တိုင်းမှာ <code>‖hₜ‖₂</code> က linear ပုံစံနဲ့ ကြီးလာပြီး <code>‖Δhₜ‖₂</code> ကတော့ ကိန်းသေနီးပါး ငြိမ်နေပါတယ်။ update တွေက 0 မဟုတ်သေးပေမဲ့ <code>‖Δhₜ‖ / ‖hₜ‖</code> အချိုးက <code>1/t</code> အတိုင်း ကျဆင်းသွားပြီး norm ပုံသေဖြစ်တဲ့ <code>x₀</code> recall လမ်းကြောင်းရဲ့ အားကို တဖြည်းဖြည်း မှေးမှိန်စေပါတယ်။
+            </>
+          )}
           <br />
-          <MathDrawerTrigger label="Show 1/t norm-growth derivation" title="1/t Relative Residual Derivation">
-            <p>Suppose each loop step adds a roughly constant nonzero residual vector of norm <Tex tex="c" />:</p>
+          <MathDrawerTrigger
+            label={pick(lang, 'Show 1/t norm-growth derivation', '1/t norm ကြီးထွားပုံ တွက်ချက်မှု ပြပါ')}
+            title={pick(lang, '1/t Relative Residual Derivation', '1/t Relative Residual တွက်ချက်မှု')}
+          >
+            <p>
+              {pick(
+                lang,
+                <>Suppose each loop step adds a roughly constant nonzero residual vector of norm <Tex tex="c" />:</>,
+                <>loop step တိုင်းက norm <Tex tex="c" /> ရှိတဲ့ 0 မဟုတ်တဲ့ residual vector တစ်ခုကို ပုံသေနီးပါး ပေါင်းထည့်နေတယ်လို့ ယူဆကြည့်ပါ:</>
+              )}
+            </p>
             <Tex display tex="\|h_t - h_{t-1}\|_2 \approx c, \qquad \|h_t\|_2 \approx t \cdot c" />
-            <p>Then the relative residual approaches zero even though the per-step update remains nonzero:</p>
+            <p>
+              {pick(
+                lang,
+                'Then the relative residual approaches zero even though the per-step update remains nonzero:',
+                'အဲဒီအခါ step တစ်ခုချင်းစီရဲ့ update က 0 မဟုတ်သေးပေမဲ့ relative residual က 0 ဆီကို ချဉ်းကပ်သွားပါတယ်:'
+              )}
+            </p>
             <Tex display tex="\frac{\|h_t - h_{t-1}\|_2}{\|h_t\|_2} \approx \frac{1}{t} \to 0" />
             <p>
-              At the same time, the effective weight on the fixed-norm stem input <Tex tex="x_0" /> inside unnormalized <Tex tex="[h_{t-1};\, x_0]" /> shrinks as <Tex tex="1/t" />. Normalizing both branches (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) and adding detached random warm-up addresses both effects.
+              {pick(
+                lang,
+                <>
+                  At the same time, the effective weight on the fixed-norm stem input <Tex tex="x_0" /> inside unnormalized <Tex tex="[h_{t-1};\, x_0]" /> shrinks as <Tex tex="1/t" />. Normalizing both branches (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) and adding detached random warm-up addresses both effects.
+                </>,
+                <>
+                  တစ်ပြိုင်နက်တည်းမှာ normalize မလုပ်ထားတဲ့ <Tex tex="[h_{t-1};\, x_0]" /> ထဲက norm ပုံသေဖြစ်တဲ့ stem input <Tex tex="x_0" /> ရဲ့ သက်ရောက်မှု weight ကလည်း <Tex tex="1/t" /> အတိုင်း လျော့နည်းသွားပါတယ်။ လမ်းကြောင်းနှစ်ခုလုံးကို normalize လုပ်ပြီး (<Tex tex="[\mathrm{LN}(h_{t-1});\, \mathrm{LN}(x_0)]" />) detached random warm-up ထည့်ပေးလိုက်တာက ဒီပြဿနာနှစ်ခုလုံးကို ဖြေရှင်းပေးပါတယ်။
+                </>
+              )}
             </p>
           </MathDrawerTrigger>
         </>
@@ -180,8 +224,16 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
         <div style={{ fontSize: 12.2, color: PALETTE.inkSecondary }}>
           {revealed
-            ? `Validation accuracy across all ${cnn.numVal.toLocaleString()} Imagenette images.`
-            : `Both models were trained up to pass ${trainT}. Sketch an extrapolation curve across passes 9 to ${maxT}, then reveal the measured data.`}
+            ? pick(
+                lang,
+                `Validation accuracy across all ${cnn.numVal.toLocaleString()} Imagenette images.`,
+                `Imagenette validation ${cnn.numVal.toLocaleString()} ပုံလုံးပေါ်က accuracy ရလဒ်။`
+              )
+            : pick(
+                lang,
+                `Both models were trained up to pass ${trainT}. Sketch an extrapolation curve across passes 9 to ${maxT}, then reveal the measured data.`,
+                `model နှစ်ခုလုံးကို pass ${trainT} အထိပဲ လေ့ကျင့်ထားပါတယ်။ pass 9 ကနေ ${maxT} အတွင်း ဘယ်လို ဆက်ဖြစ်မလဲ ခန့်မှန်းပြီး ဆွဲကြည့်ပါ၊ ပြီးမှ တကယ်တိုင်းတာထားတဲ့ ဒေတာကို ဖွင့်ကြည့်ပါ။`
+              )}
         </div>
         <div style={{ display: 'flex', gap: 14, fontSize: 11.4, fontWeight: 600 }}>
           <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Looped CNN</span>
@@ -202,19 +254,39 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          <strong>Sketch vs. measurement at t = {maxT}:</strong> Sketched curve ended at{' '}
-          <strong>{(sketchEnd * 100).toFixed(0)}%</strong>. Measured Looped CNN dropped to{' '}
-          <strong style={{ color: PALETTE.cnn }}>{(cnnEndAcc * 100).toFixed(1)}%</strong> (
-          {((cnnEndAcc - cnn.accuracy[7]) * 100).toFixed(1)} pts), Looped ViT dropped to{' '}
-          <strong style={{ color: PALETTE.vit }}>{(vitEndAcc * 100).toFixed(1)}%</strong> (
-          {((vitEndAcc - vit.accuracy[7]) * 100).toFixed(1)} pts)
-          {stabEndAcc !== null && (
+          {pick(
+            lang,
             <>
-              , and Stabilized Model scored{' '}
-              <strong style={{ color: PALETTE.recall }}>{(stabEndAcc * 100).toFixed(1)}%</strong> (
-              {((stabEndAcc - stab!.accuracy[7]) * 100).toFixed(1)} pts)
+              <strong>Sketch vs. measurement at t = {maxT}:</strong> Sketched curve ended at{' '}
+              <strong>{(sketchEnd * 100).toFixed(0)}%</strong>. Measured Looped CNN dropped to{' '}
+              <strong style={{ color: PALETTE.cnn }}>{(cnnEndAcc * 100).toFixed(1)}%</strong> (
+              {((cnnEndAcc - cnn.accuracy[7]) * 100).toFixed(1)} pts), Looped ViT dropped to{' '}
+              <strong style={{ color: PALETTE.vit }}>{(vitEndAcc * 100).toFixed(1)}%</strong> (
+              {((vitEndAcc - vit.accuracy[7]) * 100).toFixed(1)} pts)
+              {stabEndAcc !== null && (
+                <>
+                  , and Stabilized Model scored{' '}
+                  <strong style={{ color: PALETTE.recall }}>{(stabEndAcc * 100).toFixed(1)}%</strong> (
+                  {((stabEndAcc - stab!.accuracy[7]) * 100).toFixed(1)} pts)
+                </>
+              )}.
+            </>,
+            <>
+              <strong>t = {maxT} မှာ ခန့်မှန်းဆွဲချက်နဲ့ တကယ့်တိုင်းတာချက် နှိုင်းယှဉ်ချက်:</strong> ဆွဲထားတဲ့မျဉ်းက{' '}
+              <strong>{(sketchEnd * 100).toFixed(0)}%</strong> မှာ ဆုံးပါတယ်။ တိုင်းတာချက်အရ Looped CNN က{' '}
+              <strong style={{ color: PALETTE.cnn }}>{(cnnEndAcc * 100).toFixed(1)}%</strong> (
+              {((cnnEndAcc - cnn.accuracy[7]) * 100).toFixed(1)} pts) ကို ကျသွားပြီး Looped ViT က{' '}
+              <strong style={{ color: PALETTE.vit }}>{(vitEndAcc * 100).toFixed(1)}%</strong> (
+              {((vitEndAcc - vit.accuracy[7]) * 100).toFixed(1)} pts) ကို ကျသွားပါတယ်
+              {stabEndAcc !== null && (
+                <>
+                  ၊ Stabilized Model ကတော့{' '}
+                  <strong style={{ color: PALETTE.recall }}>{(stabEndAcc * 100).toFixed(1)}%</strong> (
+                  {((stabEndAcc - stab!.accuracy[7]) * 100).toFixed(1)} pts) ရရှိပါတယ်
+                </>
+              )}။
             </>
-          )}.
+          )}
         </div>
       )}
 
@@ -290,7 +362,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
             {!revealed && sketchPts.length <= 1 && (
               <text x={(sx(trainT) + W - pad.r) / 2} y={pad.t + plotH / 2} textAnchor="middle" fontSize={12.5} fontWeight={500} fill={PALETTE.ochre} opacity={0.85}>
-                Drag across this region to sketch a prediction
+                {pick(lang, 'Drag across this region to sketch a prediction', 'ဒီနေရာမှာ ခန့်မှန်းမျဉ်း ဆွဲကြည့်ပါ')}
               </text>
             )}
           </svg>
@@ -299,7 +371,9 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
         {/* Right: State Norm vs. Input Share + Prediction Flips */}
         <div className="panel-rule-left">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <span style={{ fontSize: 12.2, fontWeight: 600 }}>State Norm vs. Input Share</span>
+            <span style={{ fontSize: 12.2, fontWeight: 600 }}>
+              {pick(lang, 'State Norm vs. Input Share', 'State Norm နဲ့ Input ပါဝင်နှုန်း')}
+            </span>
             <div className="seg-group">
               <button type="button" className={`seg-btn ${transModel === 'iso_cnn_looped_1x8' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('iso_cnn_looped_1x8')}>CNN</button>
               <button type="button" className={`seg-btn vit ${transModel === 'vit_looped' ? 'active' : ''}`} style={{ fontSize: 10.2, padding: '2px 6px' }} onClick={() => setTransModel('vit_looped')}>ViT</button>
@@ -324,7 +398,9 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
           <div style={{ marginBottom: 14, paddingBottom: 14, borderBottom: `1px solid ${PALETTE.border}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
-              <span style={{ color: PALETTE.inkSecondary }}>Effective x₀ input share</span>
+              <span style={{ color: PALETTE.inkSecondary }}>
+                {pick(lang, 'Effective x₀ input share', 'x₀ input ပါဝင်နှုန်း')}
+              </span>
               <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: tugCurShare < 0.2 ? PALETTE.danger : PALETTE.recall }}>
                 {(tugCurShare * 100).toFixed(1)}%
               </strong>
@@ -334,9 +410,11 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             </div>
           </div>
 
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Prediction Flips Between Passes</div>
+          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+            {pick(lang, 'Prediction Flips Between Passes', 'Pass နှစ်ခုကြား ခန့်မှန်းချက် ပြောင်းလဲမှု')}
+          </div>
           <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 5 }}>
-            <span>From t = <strong>{sA}</strong></span>
+            <span>{pick(lang, 'From t =', 'စမှတ် t =')} <strong>{sA}</strong></span>
             <input
               type="range"
               min={0}
@@ -353,7 +431,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             />
           </label>
           <label className="slider-wrap" style={{ width: '100%', justifyContent: 'space-between', marginBottom: 10 }}>
-            <span>To t = <strong>{sB}</strong></span>
+            <span>{pick(lang, 'To t =', 'ဆုံးမှတ် t =')} <strong>{sB}</strong></span>
             <input
               type="range"
               min={1}
@@ -383,15 +461,19 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 ))}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 10px', fontSize: 11.4 }}>
-                <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />Corrected: <strong>+{trans.wrongToRight}</strong></span>
-                <span><span className="legend-dot" style={{ background: PALETTE.vit }} />Regressed: <strong>−{trans.rightToWrong}</strong></span>
-                <span><span className="legend-dot" style={{ background: PALETTE.recall }} />Stayed ✓: <strong>{trans.stayedRight}</strong></span>
-                <span><span className="legend-dot" style={{ background: '#cbd5e1' }} />Stayed ✗: <strong>{trans.stayedWrong}</strong></span>
+                <span><span className="legend-dot" style={{ background: PALETTE.cnn }} />{pick(lang, 'Corrected:', 'မှားရာကမှန်:')} <strong>+{trans.wrongToRight}</strong></span>
+                <span><span className="legend-dot" style={{ background: PALETTE.vit }} />{pick(lang, 'Regressed:', 'မှန်ရာကမှား:')} <strong>−{trans.rightToWrong}</strong></span>
+                <span><span className="legend-dot" style={{ background: PALETTE.recall }} />{pick(lang, 'Stayed ✓:', 'ဆက်မှန်:')} <strong>{trans.stayedRight}</strong></span>
+                <span><span className="legend-dot" style={{ background: '#cbd5e1' }} />{pick(lang, 'Stayed ✗:', 'ဆက်မှား:')} <strong>{trans.stayedWrong}</strong></span>
               </div>
             </div>
           ) : (
             <div style={{ fontSize: 11.4, color: PALETTE.inkMuted }}>
-              Reveal the measured curve to inspect corrected vs. regressed counts between any two passes.
+              {pick(
+                lang,
+                'Reveal the measured curve to inspect corrected vs. regressed counts between any two passes.',
+                'တိုင်းတာထားတဲ့ မျဉ်းကို ဖွင့်ကြည့်ပြီး ကြိုက်တဲ့ pass နှစ်ခုကြား မှားရာကမှန်နဲ့ မှန်ရာကမှား အရေအတွက်ကို စစ်ကြည့်ပါ။'
+              )}
             </div>
           )}
         </div>
@@ -401,14 +483,14 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
       <div style={{ borderTop: `1px solid ${PALETTE.borderStrong}`, paddingTop: 18 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <div style={{ fontSize: 13.2, fontWeight: 600 }}>
-            Relative Residual vs. Raw State Norm
+            {pick(lang, 'Relative Residual vs. Raw State Norm', 'Relative Residual နဲ့ State Norm အစစ်')}
           </div>
           <div className="seg-group">
             <button type="button" className={`seg-btn ${xray === 'illusion' ? 'active' : ''}`} onClick={() => setXray('illusion')}>
-              Relative Ratio (‖Δh‖/‖h‖)
+              {pick(lang, 'Relative Ratio (‖Δh‖/‖h‖)', 'Relative အချိုး (‖Δh‖/‖h‖)')}
             </button>
             <button type="button" className={`seg-btn vit ${xray === 'reality' ? 'active' : ''}`} onClick={() => setXray('reality')}>
-              State Norm &amp; x₀ Share
+              {pick(lang, 'State Norm & x₀ Share', 'State Norm နဲ့ x₀ ပါဝင်နှုန်း')}
             </button>
           </div>
         </div>
@@ -460,7 +542,11 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                   />
                 ))}
                 <text x={294} y={196} textAnchor="middle" fontSize={10.2} fill={PALETTE.inkSecondary}>
-                  Ratio ‖Δhₜ‖₂ / ‖hₜ‖₂ decreases as 1/t even as validation accuracy falls
+                  {pick(
+                    lang,
+                    'Ratio ‖Δhₜ‖₂ / ‖hₜ‖₂ decreases as 1/t even as validation accuracy falls',
+                    'Ratio ‖Δhₜ‖₂ / ‖hₜ‖₂ ~ 1/t'
+                  )}
                 </text>
               </svg>
             ) : (
@@ -468,7 +554,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 {/* Raw State Growth: CNN, ViT, Stabilized */}
                 <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <text x={160} y={13} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={PALETTE.ink}>
-                    State Norm ‖hₜ‖₂ Across Passes
+                    {pick(lang, 'State Norm ‖hₜ‖₂ Across Passes', 'State Norm ‖hₜ‖₂')}
                   </text>
                   {cnnNorms && (() => {
                     const allMax = Math.max(
@@ -519,7 +605,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                 {/* Effective x0 Recall Share: CNN, ViT, Stabilized */}
                 <svg viewBox="0 0 320 206" style={{ width: '100%', height: 'auto', display: 'block' }}>
                   <text x={160} y={13} textAnchor="middle" fontSize={10.5} fontWeight={600} fill={PALETTE.ink}>
-                    Effective x₀ Input Share (%)
+                    {pick(lang, 'Effective x₀ Input Share (%)', 'x₀ Input Share (%)')}
                   </text>
                   {[0, 0.25, 0.5, 0.75].map((u) => {
                     const y = 26 + (1 - u / 0.75) * 132;
@@ -550,7 +636,11 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                     <line key={k} x1={44 + (hi / Math.max(maxT - 1, 1)) * 262} y1={26} x2={44 + (hi / Math.max(maxT - 1, 1)) * 262} y2={158} stroke={PALETTE.ink} strokeDasharray="3 3" strokeWidth={1.1} />
                   ))}
                   <text x={175} y={196} textAnchor="middle" fontSize={9.2} fill={PALETTE.inkSecondary}>
-                    Pre-norm recall holds x₀ share near 46.3% across all 24 passes
+                    {pick(
+                      lang,
+                      'Pre-norm recall holds x₀ share near 46.3% across all 24 passes',
+                      'Pre-norm recall: x₀ share ≈ 46.3% (t = 1..24)'
+                    )}
                   </text>
                 </svg>
               </div>
@@ -559,7 +649,7 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
           <div className="panel-rule-left">
             <div style={{ fontSize: 11.8, fontWeight: 600, marginBottom: 5 }}>
-              Linear CKA Similarity (hover cells)
+              {pick(lang, 'Linear CKA Similarity (hover cells)', 'Linear CKA ဆင်တူမှု (cell တွေပေါ် mouse တင်ကြည့်ပါ)')}
             </div>
             {cka.length > 0 && (
               <>
@@ -599,8 +689,8 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
                       marginTop: 3,
                     }}
                   >
-                    <span>0.0 orthogonal</span>
-                    <span>→ 1.0 identical geometry</span>
+                    <span>{pick(lang, '0.0 orthogonal', '0.0 သီးခြားစီ')}</span>
+                    <span>{pick(lang, '→ 1.0 identical geometry', '→ 1.0 တူညီ')}</span>
                   </div>
                 </div>
               </>
@@ -608,7 +698,11 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
               {hoverCka
                 ? `CKA(t=${hoverCka[0] + 1}, t=${hoverCka[1] + 1}) = ${cka[hoverCka[0]]?.[hoverCka[1]]?.toFixed(3)}`
-                : 'Hover a cell to mark tᵢ and tⱼ on the norm plots'}
+                : pick(
+                    lang,
+                    'Hover a cell to mark tᵢ and tⱼ on the norm plots',
+                    'norm ဂရပ်ပေါ်မှာ tᵢ နဲ့ tⱼ ကို မှတ်ကြည့်ရန် cell တစ်ခုပေါ် mouse တင်ပါ'
+                  )}
             </div>
           </div>
         </div>
@@ -616,13 +710,25 @@ export const ExtrapolationForensicsLab: React.FC<Props> = ({ internals, benchmar
 
       <LiveTakeaway tone={transModel === 'stabilized' ? 'viridian' : 'ochre'}>
         {transModel === 'stabilized' ? (
-          <>
-            With <strong>pre-normalized recall and detached warm-up</strong>, the effective <code>x₀</code> share stays near <strong>46.3%</strong> through pass 24, reducing the extrapolation drop from <strong>−12.1 pts</strong> to <strong>−1.8 pts</strong>.
-          </>
+          pick(
+            lang,
+            <>
+              With <strong>pre-normalized recall and detached warm-up</strong>, the effective <code>x₀</code> share stays near <strong>46.3%</strong> through pass 24, reducing the extrapolation drop from <strong>−12.1 pts</strong> to <strong>−1.8 pts</strong>.
+            </>,
+            <>
+              <strong>pre-normalized recall နဲ့ detached warm-up</strong> ကို သုံးလိုက်တဲ့အခါ pass 24 အထိ <code>x₀</code> ပါဝင်နှုန်းက <strong>46.3%</strong> အနီးမှာ ဆက်ရှိနေပြီး extrapolation ကျဆင်းမှုကို <strong>−12.1 pts</strong> ကနေ <strong>−1.8 pts</strong> အထိ လျှော့ချနိုင်ပါတယ်။
+            </>
+          )
         ) : (
-          <>
-            At pass <strong>t = {tugStep}</strong>, state norm <code>‖hₜ‖₂</code> reaches <strong>{tugCurNorm.toFixed(0)}</strong> and the effective <code>x₀</code> input share falls to <strong>{(tugCurShare * 100).toFixed(1)}%</strong>. Switching to <strong>Stab.</strong> shows the pre-normalized model holding the input share constant.
-          </>
+          pick(
+            lang,
+            <>
+              At pass <strong>t = {tugStep}</strong>, state norm <code>‖hₜ‖₂</code> reaches <strong>{tugCurNorm.toFixed(0)}</strong> and the effective <code>x₀</code> input share falls to <strong>{(tugCurShare * 100).toFixed(1)}%</strong>. Switching to <strong>Stab.</strong> shows the pre-normalized model holding the input share constant.
+            </>,
+            <>
+              pass <strong>t = {tugStep}</strong> မှာ state norm <code>‖hₜ‖₂</code> က <strong>{tugCurNorm.toFixed(0)}</strong> အထိ ရောက်နေပြီး <code>x₀</code> input ပါဝင်နှုန်းက <strong>{(tugCurShare * 100).toFixed(1)}%</strong> ကို ကျဆင်းသွားပါတယ်။ <strong>Stab.</strong> ကို ပြောင်းနှိပ်ကြည့်ရင် pre-normalized model က input ပါဝင်နှုန်းကို တည်ငြိမ်အောင် ထိန်းထားတာ တွေ့ရပါမယ်။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

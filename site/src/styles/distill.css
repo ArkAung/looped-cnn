@@ -25,9 +25,10 @@
   --c-accent-gold: #b45309;     /* Amber Ochre: extrapolation / delta / flip */
   --c-ochre-soft: rgba(180, 83, 9, 0.11);
 
-  --font-serif: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: 'Newsreader Variable', 'Noto Sans Myanmar', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter Variable', 'Noto Sans Myanmar', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Noto Sans Myanmar', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-my: 'Noto Sans Myanmar', 'Padauk', 'Myanmar Text', sans-serif;
 
   --prose-width: 700px;
   --plate-width: 1020px;
@@ -56,6 +57,13 @@ body {
   color: var(--ink);
   background: var(--bg);
   overflow-x: hidden;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 :focus-visible {
@@ -2037,3 +2045,162 @@ code {
   color: var(--ink);
 }
 
+/* ---------- Language Toggle Control ---------- */
+.lang-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  flex-shrink: 0;
+}
+
+.lang-toggle-btn {
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  padding: 3px 8px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s;
+}
+
+.lang-toggle-btn:hover {
+  color: var(--ink);
+  background: rgba(29, 78, 216, 0.06);
+}
+
+.lang-toggle-btn.active {
+  background: var(--c-looped);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sidebar-foot .lang-toggle {
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+.sidebar-foot .lang-toggle-btn {
+  flex: 1;
+  text-align: center;
+  padding: 4px 8px;
+}
+
+/* ---------- Burmese (Myanmar) Typography Overrides ---------- */
+html[lang="my"] {
+  --font-sans: 'Inter Variable', 'Noto Sans Myanmar', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Newsreader Variable', 'Noto Sans Myanmar', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'Noto Sans Myanmar', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html[lang="my"] body {
+  line-height: 1.88;
+  font-size: 16px;
+}
+
+html[lang="my"] .prose p,
+html[lang="my"] .prose li,
+html[lang="my"] .lab-prompt-text,
+html[lang="my"] .takeaway-list li {
+  line-height: 1.92;
+}
+
+html[lang="my"] .article-title {
+  line-height: 1.38;
+}
+
+html[lang="my"] .prose h2 {
+  line-height: 1.45;
+}
+
+html[lang="my"] .article-subtitle {
+  line-height: 1.78;
+}
+
+html[lang="my"] .sidebar-link {
+  line-height: 1.55;
+}
+
+html[lang="my"] .drawer-title {
+  line-height: 1.42;
+}
+
+html[lang="my"] .glossary-item p,
+html[lang="my"] .math-drawer-body,
+html[lang="my"] .live-takeaway,
+html[lang="my"] .editorial-stage-caption,
+html[lang="my"] .concept-plate-caption,
+html[lang="my"] .predict-feedback,
+html[lang="my"] .term-tooltip,
+html[lang="my"] .cite-popover {
+  line-height: 1.78;
+}
+
+html[lang="my"] .prob-head {
+  line-height: 1.5;
+}
+
+html[lang="my"] .data-table th {
+  white-space: normal;
+  line-height: 1.5;
+}
+
+html[lang="my"] .top-nav-crumb,
+html[lang="my"] .lang-toggle-btn {
+  line-height: 1.48;
+}
+
+/* Disable tracking and uppercase transforms so Myanmar vowel signs and subjoined consonants stay intact */
+html[lang="my"] h1,
+html[lang="my"] h2,
+html[lang="my"] h3,
+html[lang="my"] h4,
+html[lang="my"] h5,
+html[lang="my"] h6,
+html[lang="my"] button,
+html[lang="my"] th,
+html[lang="my"] label,
+html[lang="my"] .article-title,
+html[lang="my"] .eyebrow,
+html[lang="my"] .hero-kicker,
+html[lang="my"] .byline-label,
+html[lang="my"] .sidebar-brand,
+html[lang="my"] .sidebar-kicker,
+html[lang="my"] .section-index,
+html[lang="my"] .stage-label,
+html[lang="my"] .editorial-stage-label,
+html[lang="my"] .editorial-stage-title,
+html[lang="my"] .concept-plate-kicker,
+html[lang="my"] .concept-plate-title,
+html[lang="my"] .drawer-kicker,
+html[lang="my"] .mission-kicker,
+html[lang="my"] .lab-prompt-kicker,
+html[lang="my"] .predict-kicker,
+html[lang="my"] .live-takeaway-label,
+html[lang="my"] .stat-k,
+html[lang="my"] .data-table th,
+html[lang="my"] .flip-pip,
+html[lang="my"] .cite-popover-venue,
+html[lang="my"] .footer-inner h4,
+html[lang="my"] .footer-refs h4,
+html[lang="my"] .top-nav-btn,
+html[lang="my"] .seg-btn,
+html[lang="my"] .chip-btn,
+html[lang="my"] .mission-chip,
+html[lang="my"] .legend-chip,
+html[lang="my"] .step-pill,
+html[lang="my"] .cite-chip,
+html[lang="my"] .term-pill,
+html[lang="my"] .glossary-badge,
+html[lang="my"] .lang-toggle-btn {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}

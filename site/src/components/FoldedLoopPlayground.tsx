@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Layers, MoveHorizontal, Pause, Play, Repeat, StepForward } from 'lucide-react';
 import { Act1BenchmarksData, Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import {
   EditorialStage,
   GuidedMissions,
@@ -29,7 +30,7 @@ const LAYER_COLORS = [
 ];
 
 export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks }) => {
-  const { selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
+  const { lang, selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
   const [folded, setFolded] = useState(true);
   const [step, setStep] = useState(8);
   const [playing, setPlaying] = useState(false);
@@ -126,7 +127,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
   const missions = [
     {
       id: 'fold',
-      label: 'Fold 8 layers into 1 shared block',
+      label: pick(lang, 'Fold 8 layers into 1 shared block', 'layer 8 ခုကို block 1 ခုတည်းအဖြစ် ခေါက်ကြည့်ပါ'),
       onClick: () => {
         setFolded(true);
         setPhotoView('step');
@@ -137,7 +138,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
     },
     {
       id: 'curtain',
-      label: 'Pass 1 vs. pass 8 flip',
+      label: pick(lang, 'Pass 1 vs. pass 8 flip', 'pass 1 နဲ့ pass 8 အဖြေပြောင်းလဲမှု'),
       onClick: () => {
         setPlaying(false);
         setSelectedSampleIdx(1);
@@ -151,7 +152,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
     },
     {
       id: 'vit',
-      label: 'Switch to Looped ViT',
+      label: pick(lang, 'Switch to Looped ViT', 'Looped ViT သို့ ပြောင်းကြည့်ပါ'),
       onClick: () => {
         setPlaying(false);
         setSelectedSampleIdx(1);
@@ -165,30 +166,50 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
   ];
 
   const takeawayText = (() => {
-    if (!meta || !m1 || !m8 || !sMeta) return 'Loading Imagenette model predictions...';
+    if (!meta || !m1 || !m8 || !sMeta) {
+      return pick(lang, 'Loading Imagenette model predictions...', 'Imagenette model ခန့်မှန်းချက်တွေ တင်နေပါတယ်...');
+    }
     if (!folded) {
-      return (
+      return pick(
+        lang,
         <>
           In <strong>unrolled mode</strong>, each of the 8 passes applies a separate set of weights
           ({deepParamsM.toFixed(2)}M parameters total). Selecting <strong>1 Shared Block × 8</strong> reuses one weight set across all 8 passes.
+        </>,
+        <>
+          <strong>သီးခြား layer အထပ်လိုက် ပုံစံ</strong>မှာ pass 8 ကြိမ်တိုင်း သီးခြား weight အစုတစ်ခုစီ သုံးပါတယ်
+          (စုစုပေါင်း parameter {deepParamsM.toFixed(2)}M)။ <strong>မျှဝေသုံး block 1 ခု × 8</strong> ကို ရွေးလိုက်ရင် pass 8 ကြိမ်လုံးမှာ weight အစုတစ်ခုတည်းကို ပြန်သုံးပါတယ်။
         </>
       );
     }
     if (isFlipped) {
-      return (
+      return pick(
+        lang,
         <>
           On <strong>{meta.trueClass}</strong>, the shared {modelKey === 'vit_looped' ? 'ViT' : 'CNN'} block predicts{' '}
           <strong>{m1.predClass}</strong> ({(m1.top3[0].prob * 100).toFixed(0)}%) at pass 1 and updates its features to predict{' '}
           <strong>{m8.predClass}</strong> ({(m8.top3[0].prob * 100).toFixed(0)}%) by pass 8, using{' '}
           <strong>{savedRatio}× fewer parameters</strong>.
+        </>,
+        <>
+          <strong>{meta.trueClass}</strong> ပုံပေါ်မှာ မျှဝေသုံး {modelKey === 'vit_looped' ? 'ViT' : 'CNN'} block ဟာ pass 1 မှာ{' '}
+          <strong>{m1.predClass}</strong> ({(m1.top3[0].prob * 100).toFixed(0)}%) လို့ ခန့်မှန်းပြီး၊ pass 8 ရောက်ချိန်မှာ feature တွေ ပြင်ဆင်ပြီး{' '}
+          <strong>{m8.predClass}</strong> ({(m8.top3[0].prob * 100).toFixed(0)}%) လို့ ပြောင်းခန့်မှန်းပါတယ်။{' '}
+          <strong>parameter {savedRatio}× ပိုနည်း</strong> သုံးထားပါတယ်။
         </>
       );
     }
-    return (
+    return pick(
+      lang,
       <>
         At pass <strong>t = {step}</strong>, the shared block predicts{' '}
         <strong>{sMeta.predClass}</strong> ({(sMeta.top3[0].prob * 100).toFixed(0)}%) on{' '}
         <strong>{meta.trueClass}</strong>. Thumbnails tagged <strong>flip</strong> show samples whose top class changes between pass 1 and pass 8.
+      </>,
+      <>
+        Pass <strong>t = {step}</strong> မှာ မျှဝေသုံး block ဟာ <strong>{meta.trueClass}</strong> ပုံကို{' '}
+        <strong>{sMeta.predClass}</strong> ({(sMeta.top3[0].prob * 100).toFixed(0)}%) လို့ ခန့်မှန်းပါတယ်။{' '}
+        <strong>flip</strong> အမှတ်အသားပါတဲ့ ပုံငယ်တွေက pass 1 နဲ့ pass 8 ကြား ထိပ်ဆုံးခန့်မှန်းချက် ပြောင်းသွားတဲ့ နမူနာတွေ ဖြစ်ပါတယ်။
       </>
     );
   })();
@@ -197,10 +218,10 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
     <EditorialStage
       id="fig-fold"
       label="Figure 1"
-      title="Unrolled 8-Layer Stack vs. Single Shared Block"
+      title={pick(lang, 'Unrolled 8-Layer Stack vs. Single Shared Block', '8-Layer အထပ်လိုက် vs. မျှဝေသုံး block တစ်ခု')}
       controls={
         <div className="ctrl-row">
-          <div className="seg-group" role="tablist" aria-label="Architecture mode">
+          <div className="seg-group" role="tablist" aria-label={pick(lang, 'Architecture mode', 'Architecture ပုံစံ')}>
             <button
               type="button"
               className={`seg-btn ${!folded ? 'active' : ''}`}
@@ -210,7 +231,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
               }}
             >
               <Layers size={11} style={{ marginRight: 4, verticalAlign: -1 }} />
-              8 Separate Layers
+              {pick(lang, '8 Separate Layers', 'သီးခြား layer 8 ခု')}
             </button>
             <button
               type="button"
@@ -221,7 +242,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
               }}
             >
               <Repeat size={11} style={{ marginRight: 4, verticalAlign: -1 }} />
-              1 Shared Block × 8
+              {pick(lang, '1 Shared Block × 8', 'မျှဝေသုံး block 1 ခု × 8')}
             </button>
           </div>
           <button
@@ -234,7 +255,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
               setStep((s) => (s >= 8 ? 1 : s + 1));
             }}
           >
-            <StepForward size={12} /> Step +1
+            <StepForward size={12} /> {pick(lang, 'Step +1', 'တစ်ဆင့်တိုး +1')}
           </button>
           <button
             type="button"
@@ -245,24 +266,54 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
               setPlaying((p) => !p);
             }}
           >
-            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause' : 'Auto-play'}
+            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? pick(lang, 'Pause', 'ရပ်ပါ') : pick(lang, 'Auto-play', 'အလိုအလျောက် ဖွင့်ပါ')}
           </button>
         </div>
       }
       caption={
         <>
-          Green shading marks patches with positive pre-pooling logits for <strong>{meta?.trueClass ?? 'the true class'}</strong>.
-          Weight tying reduces stored parameters from {deepParamsM.toFixed(2)}M to {loopParamsM.toFixed(2)}M while keeping all 8 sequential passes.
+          {pick(
+            lang,
+            <>
+              Green shading marks patches with positive pre-pooling logits for <strong>{meta?.trueClass ?? 'the true class'}</strong>.
+              Weight tying reduces stored parameters from {deepParamsM.toFixed(2)}M to {loopParamsM.toFixed(2)}M while keeping all 8 sequential passes.
+            </>,
+            <>
+              အစိမ်းရောင် အကွက်တွေက <strong>{meta?.trueClass ?? 'အဖြေမှန် class'}</strong> အတွက် pre-pooling logit အပေါင်းတန်ဖိုး ရှိတဲ့ patch တွေကို ပြပါတယ်။
+              weight tying သုံးတာကြောင့် pass 8 ကြိမ် ဆက်တိုက် run နိုင်ပြီး သိမ်းထားရတဲ့ parameter ကို {deepParamsM.toFixed(2)}M ကနေ {loopParamsM.toFixed(2)}M အထိ လျှော့ချပေးပါတယ်။
+            </>
+          )}
           <br />
-          <MathDrawerTrigger label="Show loop equations" title="Unrolled vs. Looped Update">
+          <MathDrawerTrigger
+            label={pick(lang, 'Show loop equations', 'Loop ညီမျှခြင်းတွေ ကြည့်ရန်')}
+            title={pick(lang, 'Unrolled vs. Looped Update', 'Unrolled vs. Looped ပြောင်းလဲပုံ')}
+          >
             <p>
-              A standard 8-layer network applies eight distinct weight sets{' '}
-              <Tex tex="\theta_1, \theta_2, \dots, \theta_8" />:
+              {pick(
+                lang,
+                <>
+                  A standard 8-layer network applies eight distinct weight sets{' '}
+                  <Tex tex="\theta_1, \theta_2, \dots, \theta_8" />:
+                </>,
+                <>
+                  သာမန် 8-layer network က သီးခြား weight အစု 8 ခု{' '}
+                  <Tex tex="\theta_1, \theta_2, \dots, \theta_8" /> ကို သုံးပါတယ်:
+                </>
+              )}
             </p>
             <Tex display tex="h_t = f_{\theta_t}(h_{t-1})" />
             <p>
-              A looped network reuses one shared weight set <Tex tex="\theta" /> and injects the stem features{' '}
-              <Tex tex="x_0" /> on each pass:
+              {pick(
+                lang,
+                <>
+                  A looped network reuses one shared weight set <Tex tex="\theta" /> and injects the stem features{' '}
+                  <Tex tex="x_0" /> on each pass:
+                </>,
+                <>
+                  looped network ကတော့ မျှဝေသုံး weight အစုတစ်ခု <Tex tex="\theta" /> ကိုပဲ ပြန်သုံးပြီး pass တိုင်းမှာ stem feature{' '}
+                  <Tex tex="x_0" /> ကို ပြန်ထည့်ပေးပါတယ်:
+                </>
+              )}
             </p>
             <Tex display tex="h_t = f_{\theta}(h_{t-1},\, x_0), \qquad t = 1, \dots, 8" />
           </MathDrawerTrigger>
@@ -276,10 +327,14 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
             <strong style={{ fontSize: 13 }}>
-              {folded ? 'Looped Architecture (1 shared block)' : 'Standard Deep Network (8 distinct blocks)'}
+              {folded
+                ? pick(lang, 'Looped Architecture (1 shared block)', 'Looped architecture (မျှဝေသုံး block 1 ခု)')
+                : pick(lang, 'Standard Deep Network (8 distinct blocks)', 'သာမန် deep network (သီးခြား block 8 ခု)')}
             </strong>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: folded ? accent : PALETTE.deep }}>
-              {folded ? `${savedRatio}× fewer parameters` : '8 distinct weight sets'}
+              {folded
+                ? pick(lang, `${savedRatio}× fewer parameters`, `parameter ${savedRatio}× လျော့နည်း`)
+                : pick(lang, '8 distinct weight sets', 'သီးခြား weight အစု 8 ခု')}
             </span>
           </div>
 
@@ -474,7 +529,9 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
           <div className="grid-2" style={{ gap: 16, marginTop: 16, paddingTop: 14, borderTop: `1px solid ${PALETTE.border}` }}>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
-                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>Parameters (stored weights)</span>
+                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>
+                  {pick(lang, 'Parameters (stored weights)', 'Parameter အရေအတွက် (သိမ်းထားတဲ့ weight)')}
+                </span>
                 <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: folded ? accent : PALETTE.deep }}>
                   {(folded ? loopParamsM : deepParamsM).toFixed(2)}M
                 </strong>
@@ -489,12 +546,16 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                 />
               </div>
               <div style={{ fontSize: 10.8, color: PALETTE.inkMuted, marginTop: 3 }}>
-                {folded ? `${savedRatio}× fewer parameters than the 8-layer stack` : 'Stores 8 separate sets of block weights'}
+                {folded
+                  ? pick(lang, `${savedRatio}× fewer parameters than the 8-layer stack`, `8-layer အထပ်လိုက်ထက် parameter ${savedRatio}× ပိုနည်း`)
+                  : pick(lang, 'Stores 8 separate sets of block weights', 'သီးခြား block weight အစု 8 ခု သိမ်းထားတယ်')}
               </div>
             </div>
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
-                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>Compute steps (passes run)</span>
+                <span style={{ color: PALETTE.inkSecondary, fontWeight: 500 }}>
+                  {pick(lang, 'Compute steps (passes run)', 'တွက်ချက်မှု အဆင့် (run တဲ့ pass အရေအတွက်)')}
+                </span>
                 <strong className="tabular" style={{ fontFamily: 'var(--font-mono)', color: PALETTE.ink }}>
                   {step} / 8 passes
                 </strong>
@@ -509,7 +570,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                 />
               </div>
               <div style={{ fontSize: 10.8, color: PALETTE.inkMuted, marginTop: 3 }}>
-                Reduces stored parameters while keeping 8 sequential passes
+                {pick(lang, 'Reduces stored parameters while keeping 8 sequential passes', 'သိမ်းထားတဲ့ parameter လျှော့ချပေးပြီး pass 8 ကြိမ်အတိုင်း ဆက်တွက်တယ်')}
               </div>
             </div>
           </div>
@@ -518,7 +579,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
         {/* Right: Photo Output (Step View OR Draggable Split Curtain) + Live Top-3 Probability Bars */}
         <div className="panel-rule-left">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8, flexWrap: 'wrap' }}>
-            <div className="seg-group" role="tablist" aria-label="Choose model">
+            <div className="seg-group" role="tablist" aria-label={pick(lang, 'Choose model', 'Model ရွေးပါ')}>
               <button
                 type="button"
                 className={`seg-btn ${modelKey === 'iso_cnn_looped_1x8' ? 'active' : ''}`}
@@ -542,14 +603,14 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                 Looped ViT
               </button>
             </div>
-            <div className="seg-group" role="tablist" aria-label="Overlay view">
+            <div className="seg-group" role="tablist" aria-label={pick(lang, 'Overlay view', 'Overlay မြင်ကွင်း')}>
               <button
                 type="button"
                 className={`seg-btn ${photoView === 'curtain' ? 'active' : ''}`}
                 style={{ fontSize: 10.8, padding: '2px 6px 4px' }}
                 onClick={() => setPhotoView('curtain')}
               >
-                Curtain 1 vs 8
+                {pick(lang, 'Curtain 1 vs 8', '1 vs 8 နှိုင်းယှဉ်မျဉ်း')}
               </button>
               <button
                 type="button"
@@ -563,7 +624,9 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
           </div>
 
           {!internals || !meta || !entry || !sMeta || !m1 || !m8 ? (
-            <div style={{ padding: 24, fontSize: 12.5, color: PALETTE.inkMuted }}>Loading model predictions...</div>
+            <div style={{ padding: 24, fontSize: 12.5, color: PALETTE.inkMuted }}>
+              {pick(lang, 'Loading model predictions...', 'Model ခန့်မှန်းချက်တွေ တင်နေပါတယ်...')}
+            </div>
           ) : (
             <>
               {photoView === 'curtain' ? (
@@ -593,7 +656,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                     borderRadius: 6,
                     overflow: 'hidden',
                   }}
-                  aria-label="Drag curtain to compare pass 1 and pass 8"
+                  aria-label={pick(lang, 'Drag curtain to compare pass 1 and pass 8', 'pass 1 နဲ့ pass 8 နှိုင်းယှဉ်ဖို့ နှိုင်းယှဉ်မျဉ်းကို ဆွဲကြည့်ပါ')}
                 >
                   <canvas ref={rightCanvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
                   <div style={{ position: 'absolute', inset: 0, clipPath: `inset(0 ${(1 - curtain) * 100}% 0 0)` }}>
@@ -650,8 +713,12 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
               {/* Live Top-3 Probability Bars */}
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.6, fontFamily: 'var(--font-mono)', color: PALETTE.inkMuted, textTransform: 'uppercase' }}>
-                  <span>True: {meta.trueClass}</span>
-                  <span>{photoView === 'curtain' ? 'Pass 8 Probabilities' : `Pass ${step} Probabilities`}</span>
+                  <span>{pick(lang, `True: ${meta.trueClass}`, `အဖြေမှန်: ${meta.trueClass}`)}</span>
+                  <span>
+                    {photoView === 'curtain'
+                      ? pick(lang, 'Pass 8 Probabilities', 'Pass 8 ဖြစ်နိုင်ခြေ')
+                      : pick(lang, `Pass ${step} Probabilities`, `Pass ${step} ဖြစ်နိုင်ခြေ`)}
+                  </span>
                 </div>
                 {photoView === 'curtain' && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.4, marginTop: 4, paddingBottom: 5, borderBottom: `1px solid ${PALETTE.border}`, fontVariantNumeric: 'tabular-nums' }}>
@@ -685,7 +752,7 @@ export const FoldedLoopPlayground: React.FC<Props> = ({ internals, benchmarks })
                       markExplored('sec-fold');
                       setSelectedSampleIdx(i);
                     }}
-                    title={`Select ${m.trueClass} sample`}
+                    title={pick(lang, `Select ${m.trueClass} sample`, `${m.trueClass} ပုံကို ရွေးပါ`)}
                   >
                     <img src={`${import.meta.env.BASE_URL}${m.imageUrl}`} alt={m.trueClass} style={{ width: 38, height: 38 }} />
                     {m.isFlipCandidate && <span className="flip-pip">flip</span>}

@@ -3,6 +3,7 @@ import * as ort from 'onnxruntime-web';
 import { Eraser, Flag, Play, RefreshCw, Zap } from 'lucide-react';
 import { Act2MazesData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import { EditorialStage, GuidedMissions, LiveTakeaway } from './EditorialChrome';
 import { PALETTE } from '../styles/palette';
 import { bfsShortestPath, generateMazeJS, MazeState } from '../utils/mazeGen';
@@ -19,7 +20,7 @@ interface MazeRunParams {
 }
 
 export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
-  const { markExplored } = useExplainer();
+  const { markExplored, lang } = useExplainer();
   const [size, setSize] = useState<number>(17);
   const [maze, setMaze] = useState<MazeState>(() => generateMazeJS(17));
   const [tool, setTool] = useState<'wall' | 'erase' | 'start' | 'goal'>('wall');
@@ -272,7 +273,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
   const missions = [
     {
       id: 'hard21',
-      label: '21×21 unseen maze (T = 60)',
+      label: pick(lang, '21×21 unseen maze (T = 60)', '21×21 မမြင်ဖူးတဲ့ maze (T = 60)'),
       onClick: () => {
         const nm = generateMazeJS(21);
         mazeRef.current = nm;
@@ -287,7 +288,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'shock',
-      label: 'Perturb state hₜ at t = 15',
+      label: pick(lang, 'Perturb state hₜ at t = 15', 't = 15 မှာ state hₜ ကို noise ထည့်နှောင့်ယှက်ပါ'),
       onClick: () => {
         setCorruptAt(15);
         setCutXAt(0);
@@ -296,7 +297,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     },
     {
       id: 'cut',
-      label: 'Zero x₀ input at t = 12',
+      label: pick(lang, 'Zero x₀ input at t = 12', 't = 12 မှာ x₀ input ကို 0 လုပ်ပါ'),
       onClick: () => {
         setCutXAt(12);
         setCorruptAt(0);
@@ -309,7 +310,11 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
     <EditorialStage
       id="fig-live-maze"
       label="Figure 8"
-      title="Client-Side 2D Maze Solver: Edits and Mid-Loop Interventions"
+      title={pick(
+        lang,
+        'Client-Side 2D Maze Solver: Edits and Mid-Loop Interventions',
+        'Browser တွင်း 2D Maze ဖြေရှင်းစက်: ပြင်ဆင်မှုနဲ့ loop အလယ် ကြားဝင်စမ်းသပ်ချက်တွေ'
+      )}
       controls={
         <div className="ctrl-row">
           <div className="seg-group">
@@ -342,13 +347,21 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
               if (ortStatus === 'ready') solveLive(nm, maxT, corruptAt, cutXAt);
             }}
           >
-            <RefreshCw size={11} /> New Maze
+            <RefreshCw size={11} /> {pick(lang, 'New Maze', 'Maze အသစ်')}
           </button>
         </div>
       }
       caption={
         <>
-          Both models were trained on <code>9×9</code> and <code>13×13</code> mazes. Editing walls or moving the start and goal cells reruns both ONNX models in the browser; scrubbing the pass slider or clicking the delta curve inspects intermediate states across unseen corridor lengths.
+          {pick(
+            lang,
+            <>
+              Both models were trained on <code>9×9</code> and <code>13×13</code> mazes. Editing walls or moving the start and goal cells reruns both ONNX models in the browser; scrubbing the pass slider or clicking the delta curve inspects intermediate states across unseen corridor lengths.
+            </>,
+            <>
+              model နှစ်ခုလုံးကို <code>9×9</code> နဲ့ <code>13×13</code> maze တွေပေါ်မှာပဲ လေ့ကျင့်ထားပါတယ်။ နံရံတွေ ပြင်လိုက်တာ၊ အစနဲ့ ပန်းတိုင်အကွက်တွေ ရွှေ့လိုက်တာနဲ့ ONNX model နှစ်ခုလုံး browser ထဲမှာ ပြန် run ပါတယ်။ pass slider ကို ရွှေ့တာ ဒါမှမဟုတ် delta မျဉ်းပေါ် နှိပ်တာနဲ့ မမြင်ဖူးသေးတဲ့ လမ်းအရှည်တွေအတွက် ကြားခံ state တွေကို စစ်ကြည့်နိုင်ပါတယ်။
+            </>
+          )}
         </>
       }
     >
@@ -362,7 +375,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
             return (
               <div key={sz} style={{ fontVariantNumeric: 'tabular-nums' }}>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10, color: PALETTE.inkMuted, marginBottom: 3 }}>
-                  {sz} {sz === '9x9' || sz === '13x13' ? '(seen)' : '(unseen)'}
+                  {sz} {sz === '9x9' || sz === '13x13' ? pick(lang, '(seen)', '(လေ့ကျင့်ပြီး)') : pick(lang, '(unseen)', '(မမြင်ဖူး)')}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10.2 }}>
@@ -386,10 +399,10 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
 
       <div className="ctrl-row" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
         <div className="ctrl-row">
-          <button type="button" className={`chip-btn ${tool === 'wall' ? 'active' : ''}`} onClick={() => setTool('wall')}>Wall</button>
-          <button type="button" className={`chip-btn ${tool === 'erase' ? 'active' : ''}`} onClick={() => setTool('erase')}><Eraser size={11} /> Path</button>
-          <button type="button" className={`chip-btn ${tool === 'start' ? 'recall-active' : ''}`} onClick={() => setTool('start')}><Flag size={11} /> Start</button>
-          <button type="button" className={`chip-btn ${tool === 'goal' ? 'vit-active' : ''}`} onClick={() => setTool('goal')}>Goal</button>
+          <button type="button" className={`chip-btn ${tool === 'wall' ? 'active' : ''}`} onClick={() => setTool('wall')}>{pick(lang, 'Wall', 'နံရံ')}</button>
+          <button type="button" className={`chip-btn ${tool === 'erase' ? 'active' : ''}`} onClick={() => setTool('erase')}><Eraser size={11} /> {pick(lang, 'Path', 'လမ်း')}</button>
+          <button type="button" className={`chip-btn ${tool === 'start' ? 'recall-active' : ''}`} onClick={() => setTool('start')}><Flag size={11} /> {pick(lang, 'Start', 'အစ')}</button>
+          <button type="button" className={`chip-btn ${tool === 'goal' ? 'vit-active' : ''}`} onClick={() => setTool('goal')}>{pick(lang, 'Goal', 'ပန်းတိုင်')}</button>
         </div>
 
         <div className="ctrl-row">
@@ -401,7 +414,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
               setCorruptAt((c) => (c > 0 ? 0 : 15));
             }}
           >
-            <Zap size={11} /> Perturb hₜ at t=15
+            <Zap size={11} /> {pick(lang, 'Perturb hₜ at t=15', 't=15 မှာ hₜ နှောင့်ယှက်')}
           </button>
           <button
             type="button"
@@ -411,10 +424,10 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
               setCutXAt((c) => (c > 0 ? 0 : 12));
             }}
           >
-            Zero x₀ at t=12
+            {pick(lang, 'Zero x₀ at t=12', 't=12 မှာ x₀ ဖြတ်')}
           </button>
           <button type="button" className="chip-btn primary" onClick={() => solveLive()} disabled={ortStatus !== 'ready'}>
-            <Play size={11} /> {isRunning ? 'Solving...' : 'Solve'}
+            <Play size={11} /> {isRunning ? pick(lang, 'Solving...', 'ဖြေရှင်းနေတယ်...') : pick(lang, 'Solve', 'ဖြေရှင်းပါ')}
           </button>
         </div>
       </div>
@@ -425,7 +438,11 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: 12 }}>
               <strong style={{ color: PALETTE.cnn }}>Looped Recall CNN (133K)</strong>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, fontWeight: 600, color: loopWrong === 0 ? PALETTE.recall : PALETTE.danger }}>
-                {loopWrong === null ? 'editing...' : loopWrong === 0 ? 'Exact Match ✓' : `${loopWrong} cells off`}
+                {loopWrong === null
+                  ? pick(lang, 'editing...', 'ပြင်နေတယ်...')
+                  : loopWrong === 0
+                    ? pick(lang, 'Exact Match ✓', 'အတိအကျ မှန် ✓')
+                    : pick(lang, `${loopWrong} cells off`, `${loopWrong} ကွက် လွဲ`)}
               </span>
             </div>
             <canvas
@@ -451,7 +468,11 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5, fontSize: 12 }}>
               <strong style={{ color: PALETTE.deep }}>Fixed 20-Layer CNN (2.28M)</strong>
               <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10.6, fontWeight: 600, color: normWrong === 0 ? PALETTE.recall : PALETTE.danger }}>
-                {normWrong === null ? 'editing...' : normWrong === 0 ? 'Exact Match ✓' : `${normWrong} cells off`}
+                {normWrong === null
+                  ? pick(lang, 'editing...', 'ပြင်နေတယ်...')
+                  : normWrong === 0
+                    ? pick(lang, 'Exact Match ✓', 'အတိအကျ မှန် ✓')
+                    : pick(lang, `${normWrong} cells off`, `${normWrong} ကွက် လွဲ`)}
               </span>
             </div>
             <canvas
@@ -463,7 +484,7 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
 
         <div className="panel-rule-left">
           <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
-            Pass Trajectory (t = {viewT}/{maxT})
+            {pick(lang, `Pass Trajectory (t = ${viewT}/${maxT})`, `Pass လမ်းကြောင်း (t = ${viewT}/${maxT})`)}
           </div>
           <label className="slider-wrap" style={{ width: '100%', marginBottom: 8 }}>
             <input type="range" min={1} max={Math.max(1, loopProbs.length)} value={Math.min(viewT, Math.max(1, loopProbs.length))} onChange={(e) => setViewT(Number(e.target.value))} style={{ width: '100%' }} />
@@ -509,14 +530,22 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
             })()}
           </svg>
           <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.2, color: PALETTE.inkMuted, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
-            {elapsedMs > 0 ? `${maxT} steps in ${elapsedMs.toFixed(0)} ms · Δ=${(loopDeltas[viewT - 1] ?? 0).toFixed(3)}` : 'Waiting for WASM...'}
+            {elapsedMs > 0
+              ? pick(
+                  lang,
+                  `${maxT} steps in ${elapsedMs.toFixed(0)} ms · Δ=${(loopDeltas[viewT - 1] ?? 0).toFixed(3)}`,
+                  `${maxT} steps (${elapsedMs.toFixed(0)} ms) · Δ=${(loopDeltas[viewT - 1] ?? 0).toFixed(3)}`
+                )
+              : pick(lang, 'Waiting for WASM...', 'WASM ကို စောင့်နေပါတယ်...')}
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
             <button type="button" className="chip-btn" onClick={() => setMaxT((m) => (m === 40 ? 60 : 40))}>
-              Max passes: {maxT}
+              {pick(lang, `Max passes: ${maxT}`, `အများဆုံး pass: ${maxT}`)}
             </button>
             <button type="button" className="chip-btn" onClick={() => setOverlay((o) => (o === 'probs' ? 'delta' : 'probs'))}>
-              View: {overlay === 'probs' ? 'Path' : 'Step Delta'}
+              {overlay === 'probs'
+                ? pick(lang, 'View: Path', 'မြင်ကွင်း: လမ်းကြောင်း')
+                : pick(lang, 'View: Step Delta', 'မြင်ကွင်း: Step Delta')}
             </button>
           </div>
         </div>
@@ -524,22 +553,47 @@ export const LiveMazeSurgeryLab: React.FC<Props> = ({ data }) => {
 
       <LiveTakeaway tone={corruptAt > 0 && loopWrong === 0 ? 'viridian' : cutXAt > 0 ? 'ochre' : 'blue'}>
         {corruptAt > 0 ? (
-          <>
-            After adding Gaussian noise (σ = 2.2) to <code>hₜ</code> at <strong>t = {corruptAt}</strong> (red marker on the delta curve), the 133K-parameter looped CNN is currently{' '}
-            <strong>{loopWrong === 0 ? 'at an exact match' : `${loopWrong} cells off`}</strong> at pass <strong>{viewT}</strong>. Continued input recall via <code>x₀</code> supplies the maze geometry on subsequent passes so the predicted path recovers.
-          </>
+          pick(
+            lang,
+            <>
+              After adding Gaussian noise (σ = 2.2) to <code>hₜ</code> at <strong>t = {corruptAt}</strong> (red marker on the delta curve), the 133K-parameter looped CNN is currently{' '}
+              <strong>{loopWrong === 0 ? 'at an exact match' : `${loopWrong} cells off`}</strong> at pass <strong>{viewT}</strong>. Continued input recall via <code>x₀</code> supplies the maze geometry on subsequent passes so the predicted path recovers.
+            </>,
+            <>
+              <strong>t = {corruptAt}</strong> မှာ <code>hₜ</code> ထဲ Gaussian noise (σ = 2.2) ထည့်လိုက်ပြီးနောက် (delta မျဉ်းပေါ်က အနီအမှတ်) pass <strong>{viewT}</strong> မှာ 133K parameter looped CNN က{' '}
+              <strong>{loopWrong === 0 ? 'အတိအကျ မှန်နေပါတယ်' : `${loopWrong} ကွက် လွဲနေပါတယ်`}</strong>။ အမြဲပြန်ပေးနေတဲ့ <code>x₀</code> input recall က နောက် pass တွေမှာ maze ပုံသဏ္ဌာန်ကို ပြန်ပံ့ပိုးပေးလို့ ခန့်မှန်းထားတဲ့ လမ်းကြောင်း ပြန်မှန်လာပါတယ်။
+            </>
+          )
         ) : cutXAt > 0 ? (
-          <>
-            With <strong>x₀ zeroed from t = {cutXAt}</strong> (amber marker), the recurrent block loses access to the maze layout and the predicted path degrades ({loopWrong ?? '?'} cells off at pass {viewT}).
-          </>
+          pick(
+            lang,
+            <>
+              With <strong>x₀ zeroed from t = {cutXAt}</strong> (amber marker), the recurrent block loses access to the maze layout and the predicted path degrades ({loopWrong ?? '?'} cells off at pass {viewT}).
+            </>,
+            <>
+              <strong>t = {cutXAt} ကနေစပြီး x₀ ကို 0 လုပ်လိုက်တဲ့အခါ</strong> (ပယင်းရောင် အမှတ်) recurrent block က maze ဖွဲ့စည်းပုံကို ပြန်မကြည့်နိုင်တော့လို့ ခန့်မှန်းထားတဲ့ လမ်းကြောင်း ပျက်သွားပါတယ် (pass {viewT} မှာ {loopWrong ?? '?'} ကွက် လွဲ)။
+            </>
+          )
         ) : loopWrong === 0 && (normWrong ?? 0) > 0 ? (
-          <>
-            On this <strong>{size}×{size}</strong> maze, the <strong>133K</strong> looped model reached an exact match in <strong>{maxT} passes</strong>, while the <strong>2.28M</strong> fixed-depth model missed <strong>{normWrong} cells</strong>.
-          </>
+          pick(
+            lang,
+            <>
+              On this <strong>{size}×{size}</strong> maze, the <strong>133K</strong> looped model reached an exact match in <strong>{maxT} passes</strong>, while the <strong>2.28M</strong> fixed-depth model missed <strong>{normWrong} cells</strong>.
+            </>,
+            <>
+              ဒီ <strong>{size}×{size}</strong> maze ပေါ်မှာ <strong>133K</strong> looped model က <strong>{maxT} passes</strong> အတွင်း အတိအကျ မှန်ကန်ပြီး <strong>2.28M</strong> ပုံသေ depth model ကတော့ <strong>{normWrong} ကွက်</strong> လွဲနေပါတယ်။
+            </>
+          )
         ) : (
-          <>
-            Select a preset above or draw a longer detour on the left grid to compare both models when the shortest path exceeds the fixed 20-layer receptive field.
-          </>
+          pick(
+            lang,
+            <>
+              Select a preset above or draw a longer detour on the left grid to compare both models when the shortest path exceeds the fixed 20-layer receptive field.
+            </>,
+            <>
+              အပေါ်က preset တစ်ခုကို ရွေးပါ၊ ဒါမှမဟုတ် အတိုဆုံးလမ်းကြောင်းက 20-layer ပုံသေ receptive field ထက် ကျော်သွားအောင် ဘယ်ဘက် grid ပေါ်မှာ ပိုရှည်တဲ့ လမ်းကွေ့တစ်ခု ဆွဲကြည့်ပြီး model နှစ်ခုကို နှိုင်းယှဉ်ပါ။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

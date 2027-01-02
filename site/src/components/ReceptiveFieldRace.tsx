@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Plus } from 'lucide-react';
 import { Act1BenchmarksData, Act1InternalsData } from '../types/data';
 import { useExplainer } from '../context/ExplainerContext';
+import { pick } from '../i18n/helpers';
 import { EditorialStage, GuidedMissions, LiveTakeaway, MathDrawerTrigger } from './EditorialChrome';
 import { PALETTE, seqRgb } from '../styles/palette';
 import { Tex } from './Math';
@@ -73,7 +74,7 @@ function firstConnectStep(family: FamilyKey, src: [number, number], dst: [number
 }
 
 export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) => {
-  const { selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
+  const { lang, selectedSampleIdx, setSelectedSampleIdx, markExplored } = useExplainer();
   const [step, setStep] = useState(2);
   const [playing, setPlaying] = useState(false);
   const [source, setSource] = useState<[number, number]>([4, 4]);
@@ -107,10 +108,22 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
   const cnnTStar = firstConnectStep('iso_cnn', source, target);
   const cnnConnected = reachesTarget('iso_cnn', source, target, step);
 
+  const familyGridDesc = (fam: (typeof FAMILIES)[number]) => {
+    if (fam.key === 'iso_vit') return pick(lang, fam.gridDesc, '16×16 patches (token 256 ခု)');
+    if (fam.key === 'pyr_resnet') return pick(lang, fam.gridDesc, '32→16→8 stage အလိုက် loop');
+    return fam.gridDesc;
+  };
+
+  const familyRuleDesc = (fam: (typeof FAMILIES)[number]) => {
+    if (fam.key === 'iso_vit') return pick(lang, fam.ruleDesc, 'Global attention (pass 1 မှာတင် အားလုံးချိတ်ဆက်တယ်)');
+    if (fam.key === 'pyr_resnet') return pick(lang, fam.ruleDesc, '3×3 kernel (stage အလိုက် အရွယ်လျှော့တယ်)');
+    return pick(lang, fam.ruleDesc, '5×5 kernel (pass တိုင်း ဘေးတစ်ဖက် 2 ကွက်စီ တိုးတယ်)');
+  };
+
   const missions = [
     {
       id: 'far',
-      label: 'Opposite corners',
+      label: pick(lang, 'Opposite corners', 'မျက်နှာချင်းဆိုင် ထောင့်စွန်းတွေ'),
       onClick: () => {
         setPlaying(false);
         setShowErf(false);
@@ -122,7 +135,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
     },
     {
       id: 'near',
-      label: 'Adjacent neighbors',
+      label: pick(lang, 'Adjacent neighbors', 'ဘေးချင်းကပ် အကွက်တွေ'),
       onClick: () => {
         setPlaying(false);
         setShowErf(false);
@@ -134,7 +147,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
     },
     {
       id: 'erf',
-      label: 'Theoretical grid vs. gradient ERF',
+      label: pick(lang, 'Theoretical grid vs. gradient ERF', 'သီအိုရီ grid vs. gradient ERF'),
       onClick: () => {
         setPlaying(false);
         setShowErf(true);
@@ -316,12 +329,12 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
             }}
           >
             {showErf && fam.key === 'pyr_resnet'
-              ? 'theoretical grid only'
+              ? pick(lang, 'theoretical grid only', 'သီအိုရီ grid သက်သက်')
               : showErf
-                ? 'measured |∂h/∂x|'
+                ? pick(lang, 'measured |∂h/∂x|', 'တိုင်းတာထားတဲ့ |∂h/∂x|')
                 : connected
-                  ? `connected at t = ${tStar} ✓`
-                  : `unreached (needs t = ${tStar > 8 ? '>8' : tStar})`}
+                  ? pick(lang, `connected at t = ${tStar} ✓`, `t = ${tStar} မှာ ချိတ်ဆက်မိ ✓`)
+                  : pick(lang, `unreached (needs t = ${tStar > 8 ? '>8' : tStar})`, `မရောက်သေး (t = ${tStar > 8 ? '>8' : tStar} လိုတယ်)`)}
           </span>
         </div>
         <canvas
@@ -353,10 +366,10 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
             maxWidth: showPyramid ? 320 : 380,
           }}
         >
-          <span>{fam.gridDesc}</span>
-          {ratio && <span>{ratio}× fewer params</span>}
+          <span>{familyGridDesc(fam)}</span>
+          {ratio && <span>{pick(lang, `${ratio}× fewer params`, `param ${ratio}× ပိုနည်း`)}</span>}
         </div>
-        <div style={{ fontSize: 11.4, color: PALETTE.inkMuted, marginTop: 1 }}>{fam.ruleDesc}</div>
+        <div style={{ fontSize: 11.4, color: PALETTE.inkMuted, marginTop: 1 }}>{familyRuleDesc(fam)}</div>
       </div>
     );
   };
@@ -365,7 +378,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
     <EditorialStage
       id="fig-rf-race"
       label="Figure 2"
-      title="Receptive Field Growth Across Passes"
+      title={pick(lang, 'Receptive Field Growth Across Passes', 'Pass တွေအလိုက် Receptive Field ကျယ်လာပုံ')}
       controls={
         <div className="ctrl-row">
           <button
@@ -376,7 +389,7 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
               setPlaying((p) => !p);
             }}
           >
-            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? 'Pause' : 'Play'}
+            {playing ? <Pause size={11} /> : <Play size={11} />} {playing ? pick(lang, 'Pause', 'ရပ်ပါ') : pick(lang, 'Play', 'ဖွင့်ပါ')}
           </button>
           {hasRealErf && (
             <button
@@ -387,7 +400,9 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
                 setShowErf((v) => !v);
               }}
             >
-              {showErf ? 'Gradient ERF: On' : 'Show Gradient ERF'}
+              {showErf
+                ? pick(lang, 'Gradient ERF: On', 'Gradient ERF: ဖွင့်ထား')
+                : pick(lang, 'Show Gradient ERF', 'Gradient ERF ပြပါ')}
             </button>
           )}
           <button
@@ -395,21 +410,51 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
             className={`chip-btn ${showPyramid ? 'active' : ''}`}
             onClick={() => setShowPyramid((v) => !v)}
           >
-            <Plus size={11} /> {showPyramid ? 'Hide Pyramidal ResNet' : 'Add Pyramidal ResNet'}
+            <Plus size={11} />{' '}
+            {showPyramid
+              ? pick(lang, 'Hide Pyramidal ResNet', 'Pyramidal ResNet ဖျောက်ပါ')
+              : pick(lang, 'Add Pyramidal ResNet', 'Pyramidal ResNet ထည့်ပါ')}
           </button>
         </div>
       }
       caption={
         <>
-          Amber pin <strong>A</strong> and dark/green pin <strong>B</strong> are draggable on either grid. The shaded region shows the cells reachable from A at pass <code>t</code> on the shared 16×16 isotropic grid; use <strong>Add Pyramidal ResNet</strong> to compare per-stage 32→16→8 looping.
+          {pick(
+            lang,
+            <>
+              Amber pin <strong>A</strong> and dark/green pin <strong>B</strong> are draggable on either grid. The shaded region shows the cells reachable from A at pass <code>t</code> on the shared 16×16 isotropic grid; use <strong>Add Pyramidal ResNet</strong> to compare per-stage 32→16→8 looping.
+            </>,
+            <>
+              လိမ္မော်ဝါ Pin <strong>A</strong> နဲ့ အနက်/အစိမ်း Pin <strong>B</strong> ကို grid နှစ်ခုလုံးပေါ်မှာ ဆွဲရွှေ့နိုင်ပါတယ်။ အရောင်ခြယ်ထားတဲ့ အကွက်တွေက မျှဝေသုံး 16×16 isotropic grid ပေါ်မှာ pass <code>t</code> ရောက်ချိန် A ကနေ လှမ်းရောက်နိုင်တဲ့ နေရာတွေကို ပြပါတယ်။ stage အလိုက် 32→16→8 loop ပုံစံနဲ့ နှိုင်းယှဉ်ချင်ရင် <strong>Pyramidal ResNet ထည့်ပါ</strong> ကို နှိပ်ကြည့်ပါ။
+            </>
+          )}
           <br />
-          <MathDrawerTrigger label="Show receptive field equations" title="Receptive Field Growth Formulas">
+          <MathDrawerTrigger
+            label={pick(lang, 'Show receptive field equations', 'Receptive field ညီမျှခြင်းတွေ ကြည့်ရန်')}
+            title={pick(lang, 'Receptive Field Growth Formulas', 'Receptive Field ကြီးထွားမှု ဖော်မြူလာတွေ')}
+          >
             <p>
-              For an isotropic CNN repeating a depthwise kernel of size <Tex tex="k" /> on a fixed grid, the Chebyshev radius grows linearly with pass count <Tex tex="t" />:
+              {pick(
+                lang,
+                <>
+                  For an isotropic CNN repeating a depthwise kernel of size <Tex tex="k" /> on a fixed grid, the Chebyshev radius grows linearly with pass count <Tex tex="t" />:
+                </>,
+                <>
+                  ပုံသေ grid ပေါ်မှာ အရွယ်အစား <Tex tex="k" /> ရှိတဲ့ depthwise kernel ကို ထပ်ခါထပ်ခါ သုံးတဲ့ isotropic CNN အတွက် Chebyshev အချင်းဝက်ဟာ pass အရေအတွက် <Tex tex="t" /> နဲ့အတူ မျဉ်းဖြောင့်အတိုင်း တိုးလာပါတယ်:
+                </>
+              )}
             </p>
             <Tex display tex="r_{\text{iso}}(t) = t \cdot \frac{k - 1}{2}" />
             <p>
-              With <Tex tex="k = 5" />, each pass adds 2 grid cells on every side (<Tex tex="5 \times 5 \to 9 \times 9 \to 13 \times 13 \dots" />). A Vision Transformer lets every patch attend to every other patch on pass 1 (<Tex tex="t^* = 1" />).
+              {pick(
+                lang,
+                <>
+                  With <Tex tex="k = 5" />, each pass adds 2 grid cells on every side (<Tex tex="5 \times 5 \to 9 \times 9 \to 13 \times 13 \dots" />). A Vision Transformer lets every patch attend to every other patch on pass 1 (<Tex tex="t^* = 1" />).
+                </>,
+                <>
+                  <Tex tex="k = 5" /> ဖြစ်တဲ့အခါ pass တိုင်းမှာ ဘေးတစ်ဖက်စီ 2 ကွက်စီ တိုးလာပါတယ် (<Tex tex="5 \times 5 \to 9 \times 9 \to 13 \times 13 \dots" />)။ Vision Transformer ကတော့ pass 1 မှာတင် patch တိုင်းကို အခြား patch အားလုံးဆီ တိုက်ရိုက် ချိတ်ဆက်ခွင့်ပေးပါတယ် (<Tex tex="t^* = 1" />)။
+                </>
+              )}
             </p>
           </MathDrawerTrigger>
         </>
@@ -466,13 +511,25 @@ export const ReceptiveFieldRace: React.FC<Props> = ({ internals, benchmarks }) =
 
       <LiveTakeaway tone={showErf ? 'viridian' : cnnConnected ? 'blue' : 'terracotta'}>
         {showErf ? (
-          <>
-            Measured PyTorch gradient magnitude <strong>|∂hₜ[8,8]/∂x|</strong> with respect to center cell [8, 8]. Although the theoretical receptive field expands across the grid, gradient sensitivity remains concentrated on the object and central neighborhood.
-          </>
+          pick(
+            lang,
+            <>
+              Measured PyTorch gradient magnitude <strong>|∂hₜ[8,8]/∂x|</strong> with respect to center cell [8, 8]. Although the theoretical receptive field expands across the grid, gradient sensitivity remains concentrated on the object and central neighborhood.
+            </>,
+            <>
+              အလယ်ကွက် [8, 8] အပေါ် တိုင်းတာထားတဲ့ PyTorch gradient ပမာဏ <strong>|∂hₜ[8,8]/∂x|</strong> ဖြစ်ပါတယ်။ သီအိုရီအရ receptive field ဟာ grid တစ်ခုလုံးဆီ ကျယ်သွားပေမဲ့ လက်တွေ့ gradient အာရုံခံနိုင်စွမ်းကတော့ အရာဝတ္ထုနဲ့ အလယ်ပတ်ဝန်းကျင်မှာပဲ စုစည်းနေပါတယ်။
+            </>
+          )
         ) : (
-          <>
-            Pins <strong>A</strong> and <strong>B</strong> are <strong>{chebDist} grid cells apart</strong> (Chebyshev distance). Looped ViT connects them on <strong>pass 1</strong> through global self-attention. Looped CNN expands by 2 cells per pass and reaches pin B at <strong>pass {cnnTStar > 8 ? '>8' : cnnTStar}</strong> ({cnnConnected ? 'connected' : `unreached at t = ${step}`}).
-          </>
+          pick(
+            lang,
+            <>
+              Pins <strong>A</strong> and <strong>B</strong> are <strong>{chebDist} grid cells apart</strong> (Chebyshev distance). Looped ViT connects them on <strong>pass 1</strong> through global self-attention. Looped CNN expands by 2 cells per pass and reaches pin B at <strong>pass {cnnTStar > 8 ? '>8' : cnnTStar}</strong> ({cnnConnected ? 'connected' : `unreached at t = ${step}`}).
+            </>,
+            <>
+              Pin <strong>A</strong> နဲ့ <strong>B</strong> ကြားမှာ <strong>grid {chebDist} ကွက်</strong> ကွာဝေးပါတယ် (Chebyshev distance)။ Looped ViT က global self-attention နဲ့ <strong>pass 1</strong> မှာတင် ချိတ်ဆက်နိုင်ပါတယ်။ Looped CNN ကတော့ pass တိုင်း ဘေးတစ်ဖက်ကို 2 ကွက်စီပဲ တိုးတာကြောင့် Pin B ဆီ <strong>pass {cnnTStar > 8 ? '>8' : cnnTStar}</strong> ရောက်မှ ချိတ်ဆက်မိပါတယ် ({cnnConnected ? 'ချိတ်ဆက်မိပြီ' : `t = ${step} မှာ မရောက်သေး`})။
+            </>
+          )
         )}
       </LiveTakeaway>
     </EditorialStage>

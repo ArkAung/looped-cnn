@@ -7,6 +7,7 @@ export interface ReferenceEntry {
   venue: string;
   url: string;
   note: string;
+  noteMy: string;
 }
 
 export const REFERENCES: ReferenceEntry[] = [
@@ -19,6 +20,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'ICLR 2019',
     url: 'https://arxiv.org/abs/1807.03819',
     note: 'Introduces weight-tied Transformer blocks looped over variable step counts for sequence tasks.',
+    noteMy: 'sequence task တွေအတွက် မတူညီတဲ့ step အရေအတွက်တွေနဲ့ loop ပတ်နိုင်တဲ့ weight-tied Transformer block တွေကို မိတ်ဆက်ထားပါတယ်။',
   },
   {
     id: 'bai2019',
@@ -29,6 +31,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'NeurIPS 2019',
     url: 'https://arxiv.org/abs/1909.01377',
     note: 'Formulates infinite-depth weight-tied networks by solving directly for a fixed point h* = f(h*, x).',
+    noteMy: 'fixed point h* = f(h*, x) ကို တိုက်ရိုက် ရှာယူပြီး အဆုံးမဲ့ အနက်ရှိတဲ့ weight-tied network တွေကို တည်ဆောက်ထားပါတယ်။',
   },
   {
     id: 'geiping2025',
@@ -39,6 +42,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'NeurIPS 2025',
     url: 'https://arxiv.org/abs/2502.05171',
     note: 'Scales recurrent-depth language models (Huginn) to 3.5B parameters with test-time iteration.',
+    noteMy: 'test-time iteration ကို သုံးပြီး recurrent-depth language model (Huginn) တွေကို parameter 3.5B အထိ ချဲ့ထွင်ထားပါတယ်။',
   },
   {
     id: 'schwarzschild2021',
@@ -49,6 +53,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'NeurIPS 2021',
     url: 'https://arxiv.org/abs/2106.04537',
     note: 'Introduces the easy-to-hard 2D maze benchmark where looped CNNs generalize to larger unseen grids.',
+    noteMy: 'looped CNN တွေက မမြင်ဖူးတဲ့ ပိုကြီးတဲ့ grid တွေပေါ်အထိ ကောင်းကောင်း ဖြေရှင်းနိုင်ကြောင်း ပြတဲ့ easy-to-hard 2D maze benchmark ကို မိတ်ဆက်ထားပါတယ်။',
   },
   {
     id: 'bansal2022',
@@ -59,6 +64,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'NeurIPS 2022',
     url: 'https://arxiv.org/abs/2202.05826',
     note: 'Combines input recall and detached random warm-up so recurrent networks extrapolate to deeper step counts.',
+    noteMy: 'recurrent network တွေ step အရေအတွက် ပိုများလာတဲ့အထိ ဆက်ချဲ့သုံးနိုင်အောင် (extrapolation) input recall နဲ့ detached random warm-up ကို ပေါင်းစပ်ထားပါတယ်။',
   },
   {
     id: 'dosovitskiy2020',
@@ -69,6 +75,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'ICLR 2021 (arXiv 2020)',
     url: 'https://arxiv.org/abs/2010.11929',
     note: 'Defines the isotropic Vision Transformer (ViT) with patch embeddings and global self-attention.',
+    noteMy: 'patch embedding နဲ့ global self-attention ပါဝင်တဲ့ isotropic Vision Transformer (ViT) ကို မိတ်ဆက်ထားပါတယ်။',
   },
   {
     id: 'liu2022',
@@ -79,6 +86,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'CVPR 2022',
     url: 'https://arxiv.org/abs/2201.03545',
     note: 'Modernizes CNN residual blocks (ConvNeXt) with depthwise convolutions, LayerNorm, and inverted channel MLPs.',
+    noteMy: 'depthwise convolution၊ LayerNorm နဲ့ inverted channel MLP တွေနဲ့ CNN residual block (ConvNeXt) ကို ခေတ်မီအောင် ပြင်ဆင်ထားပါတယ်။',
   },
   {
     id: 'touvron2021',
@@ -89,6 +97,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'ICCV 2021',
     url: 'https://arxiv.org/abs/2103.17239',
     note: 'Introduces LayerScale, a learned per-channel residual multiplier gamma that stabilizes deep stacks.',
+    noteMy: 'အလွှာများတဲ့ network တွေကို တည်ငြိမ်စေတဲ့ channel တစ်ခုချင်းစီအလိုက် residual multiplier gamma (LayerScale) ကို မိတ်ဆက်ထားပါတယ်။',
   },
   {
     id: 'luo2016',
@@ -99,6 +108,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'NeurIPS 2016',
     url: 'https://arxiv.org/abs/1701.04128',
     note: 'Shows via input gradients that the effective receptive field covers a narrow Gaussian fraction of the theoretical window.',
+    noteMy: 'input gradient ကနေတစ်ဆင့် effective receptive field က သီအိုရီအရ နယ်ပယ်ထက် အများကြီး ပိုကျဉ်းတဲ့ Gaussian အစိတ်အပိုင်းလောက်ပဲ ရှိကြောင်း ပြသထားပါတယ်။',
   },
   {
     id: 'abnar2020',
@@ -109,6 +119,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'ACL 2020',
     url: 'https://arxiv.org/abs/2005.00928',
     note: 'Defines attention rollout to trace cumulative multi-layer attention paths across residual connections.',
+    noteMy: 'residual connection တွေကို ဖြတ်ပြီး အလွှာများစွာက attention စီးဆင်းမှုကို တိုင်းတာတဲ့ attention rollout ကို တိုင်းတာနည်းအဖြစ် ဖွင့်ဆိုထားပါတယ်။',
   },
   {
     id: 'nostalgebraist2020',
@@ -119,6 +130,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'LessWrong / AI Alignment Forum',
     url: 'https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens',
     note: 'Applies the final classifier head to intermediate residual states to inspect step-by-step predictions.',
+    noteMy: 'step တစ်ခုချင်းစီရဲ့ ခန့်မှန်းချက်ကို စစ်ဆေးဖို့ အလယ်အဆင့် residual state တွေပေါ် နောက်ဆုံး classifier head ကို တိုက်ရိုက် အသုံးပြုပြထားပါတယ်။',
   },
   {
     id: 'kornblith2019',
@@ -129,6 +141,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'ICML 2019',
     url: 'https://arxiv.org/abs/1905.00414',
     note: 'Establishes Centered Kernel Alignment (CKA) as an orthogonal-invariant similarity metric between layer activations.',
+    noteMy: 'layer activation တွေကြား orthogonal rotation ပြောင်းလဲမှုကို ခံနိုင်ရည်ရှိတဲ့ တူညီမှု တိုင်းတာနည်း Centered Kernel Alignment (CKA) ကို အဆိုပြုထားပါတယ်။',
   },
   {
     id: 'ioffe2015',
@@ -139,6 +152,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'ICML 2015',
     url: 'https://arxiv.org/abs/1502.03167',
     note: 'Normalizes channel activations using batch statistics and running buffers, which conflict when one layer is shared across passes.',
+    noteMy: 'batch stat တန်ဖိုးတွေနဲ့ running buffer တွေကို သုံးပြီး channel activation တွေကို normalize လုပ်ပါတယ်။ အဲဒါကြောင့် layer တစ်ခုတည်းကို pass တွေကြား မျှဝေသုံးတဲ့အခါ အချက်အလက်တွေ ရောထွေးသွားတတ်ပါတယ်။',
   },
   {
     id: 'ba2016',
@@ -149,6 +163,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'arXiv:1607.06450',
     url: 'https://arxiv.org/abs/1607.06450',
     note: 'Normalizes per-sample activations across channels without running batch buffers, so shared blocks remain stateless across passes.',
+    noteMy: 'running batch buffer တွေ မလိုဘဲ sample တစ်ခုချင်းစီအလိုက် channel တွေကို normalize လုပ်တဲ့အတွက် မျှဝေသုံးတဲ့ block တွေဟာ state မသိမ်းဘဲ pass တိုင်းမှာ တသမတ်တည်း အလုပ်လုပ်ပါတယ်။',
   },
   {
     id: 'he2016',
@@ -159,6 +174,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'CVPR 2016',
     url: 'https://arxiv.org/abs/1512.03385',
     note: 'Introduces residual skip connections and multi-stage pyramidal CNNs (ResNet) for image classification.',
+    noteMy: 'image classification အတွက် residual skip connection နဲ့ multi-stage pyramidal CNN (ResNet) တို့ကို မိတ်ဆက်ထားပါတယ်။',
   },
   {
     id: 'imagenette',
@@ -169,6 +185,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'GitHub Dataset',
     url: 'https://github.com/fastai/imagenette',
     note: 'A 10-class natural-image benchmark (9,469 training and 3,925 validation photos) used for the Act 1 classification experiments.',
+    noteMy: 'Act 1 classification စမ်းသပ်ချက်တွေမှာ သုံးထားတဲ့ class 10 ခုပါ သဘာဝပုံ benchmark (training ပုံ 9,469 နဲ့ validation ပုံ 3,925) ဖြစ်ပါတယ်။',
   },
   {
     id: 'onnxruntime',
@@ -179,6 +196,7 @@ export const REFERENCES: ReferenceEntry[] = [
     venue: 'Documentation',
     url: 'https://onnxruntime.ai/docs/tutorials/web/',
     note: 'Executes the split stem, step, and head ONNX model graphs in the browser via WebAssembly.',
+    noteMy: 'ခွဲထားတဲ့ stem၊ step နဲ့ head ONNX model graph တွေကို WebAssembly ကတစ်ဆင့် browser ထဲမှာ တိုက်ရိုက် run ပေးပါတယ်။',
   },
 ];
 
